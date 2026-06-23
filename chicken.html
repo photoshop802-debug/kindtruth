@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>拔毛運動會 Chicken Race v3</title>
+    <style>
+        :root {
+            --bg-color: #ededdb;
+            --primary-color: #4e6e58;
+            --accent-color: #e07a5f;
+            --board-bg: #e1dbcd;
+        }
+
+        body {
+            font-family: 'PingFang TC', 'Microsoft JhengHei', Arial, sans-serif;
+            background-color: var(--bg-color);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            user-select: none;
+        }
+
+        h1 {
+            color: #2f3e46;
+            margin: 10px 0 5px 0;
+            font-size: 28px;
+        }
+
+        .subtitle {
+            color: #666;
+            margin-bottom: 20px;
+            font-size: 14px;
+        }
+
+        /* 設置面板 */
+        #setup-panel {
+            background: white;
+            padding: 30px;
+            border-radius: 20px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.08);
+            max-width: 480px;
+            width: 100%;
+            text-align: center;
+            margin-top: 30px;
+            box-sizing: border-box;
+        }
+
+        .form-group {
+            margin-bottom: 18px;
+            text-align: left;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: bold;
+            color: #333;
+            font-size: 15px;
+        }
+
+        select, input[type="text"] {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            font-size: 16px;
+            box-sizing: border-box;
+        }
+
+        button {
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            padding: 14px 40px;
+            font-size: 18px;
+            border-radius: 30px;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-weight: bold;
+        }
+
+        button:hover {
+            background-color: #3d5a45;
+            transform: translateY(-2px);
+        }
+
+        /* 遊戲主介面 */
+        #game-container {
+            display: none;
+            width: 100%;
+            max-width: 1050px;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        #info-panel {
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: white;
+            padding: 15px 25px;
+            border-radius: 15px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.04);
+            margin-bottom: 15px;
+            box-sizing: border-box;
+        }
+
+        #status-msg {
+            font-size: 20px;
+            font-weight: bold;
+            color: #2f3e46;
+        }
+
+        .player-chips {
+            display: flex;
+            gap: 12px;
+        }
+
+        .player-status-card {
+            padding: 10px 18px;
+            border-radius: 25px;
+            background: #f5f5f5;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 15px;
+            color: white;
+        }
+
+        /* 遊戲地圖 */
+        #game-board {
+            position: relative;
+            width: 850px;
+            height: 600px;
+            margin: 10px 0 20px 0;
+            background: var(--board-bg);
+            border-radius: 40px;
+            box-shadow: inset 0 0 25px rgba(0,0,0,0.1);
+        }
+
+        /* 24張跑道卡 (雞蛋形) */
+        .track-card {
+            position: absolute;
+            width: 76px;
+            height: 100px;
+            border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+            border: 2px solid #555;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.12);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 40px;
+            transform-origin: center;
+            box-sizing: border-box;
+            z-index: 5;
+        }
+
+        /* 輪到玩家時的動態弧線路徑箭頭提示 */
+        .active-path-arrow {
+            position: absolute;
+            width: 50px;
+            height: 50px;
+            z-index: 15;
+            pointer-events: none;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 32px;
+            color: #e07a5f;
+            font-weight: bold;
+            animation: pulseArrow 1.2s infinite ease-in-out;
+            text-shadow: 0 2px 5px rgba(0,0,0,0.3);
+        }
+
+        @keyframes pulseArrow {
+            0% { transform: scale(0.95); opacity: 0.7; }
+            50% { transform: scale(1.15); opacity: 1; }
+            100% { transform: scale(0.95); opacity: 0.7; }
+        }
+
+        /* 12張中央卡 (八角形) */
+        #center-pool {
+            position: absolute;
+            left: 235px;
+            top: 165px;
+            width: 380px;
+            height: 270px;
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 16px;
+            padding: 15px;
+            justify-items: center;
+            align-items: center;
+        }
+
+        .center-card {
+            width: 78px;
+            height: 78px;
+            background: #52b788;
+            clip-path: polygon(30% 0%, 70% 0%, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0% 70%, 0% 30%);
+            border: 1px solid #40916c;
+            cursor: pointer;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.15);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 40px;
+            transition: transform 0.25s, background-color 0.25s;
+        }
+
+        .center-card.flipped {
+            transform: rotateY(180deg);
+            clip-path: none;
+            border-radius: 12px;
+            border: 3px solid #ffb703;
+            box-shadow: 0 6px 12px rgba(0,0,0,0.18);
+        }
+
+        /* 目標提示發光特效 */
+        .target-highlight {
+            box-shadow: 0 0 22px #e07a5f !important;
+            border: 3.5px dashed #e07a5f !important;
+            z-index: 6;
+        }
+
+        /* 小雞樣式 */
+        .chicken {
+            position: absolute;
+            width: 46px;
+            height: 46px;
+            border-radius: 50%;
+            border: 3.5px solid #fff;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.4);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-weight: bold;
+            color: white;
+            font-size: 18px;
+            z-index: 10;
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.5);
+        }
+
+        .feather-count {
+            position: absolute;
+            top: -14px;
+            right: -14px;
+            background: #ffee55;
+            color: #000;
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            font-size: 12px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            border: 1.5px solid #333;
+            font-weight: bold;
+        }
+
+        /* 專屬高對比固定底色 */
+        .pattern-bg-1 { background-color: #ffadad; } 
+        .pattern-bg-2 { background-color: #ffd6a5; } 
+        .pattern-bg-3 { background-color: #fdffb6; } 
+        .pattern-bg-4 { background-color: #caf0f8; } 
+        .pattern-bg-5 { background-color: #cff1ef; } 
+        .pattern-bg-6 { background-color: #e2cfea; } 
+        .pattern-bg-7 { background-color: #ffc6ff; } 
+        .pattern-bg-8 { background-color: #e2ece9; } 
+        .pattern-bg-9 { background-color: #b7efc5; } 
+        .pattern-bg-10 { background-color: #fddcbb; } 
+        .pattern-bg-11 { background-color: #d8f3dc; } 
+        .pattern-bg-12 { background-color: #eddcd2; } 
+
+        /* 玩家專屬色 */
+        .p-color-0 { background-color: #e63946; border-color: #b71c1c; } 
+        .p-color-1 { background-color: #457b9d; border-color: #1d3557; } 
+        .p-color-2 { background-color: #2a9d8f; border-color: #124e3f; } 
+        .p-color-3 { background-color: #f4a261; border-color: #e76f51; } 
+
+        .active-player-border {
+            border-color: #2f3e46 !important;
+            box-shadow: 0 0 15px rgba(47, 62, 70, 0.6);
+            transform: scale(1.05);
+        }
+
+        #win-overlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.75);
+            z-index: 100;
+            justify-content: center;
+            align-items: center;
+        }
+        #win-card {
+            background: white;
+            padding: 40px 60px;
+            border-radius: 25px;
+            text-align: center;
+            color: #333;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>拔毛運動會 (Chicken Race)</h1>
+    <div class="subtitle">乾淨畫面 ＆ 玩家專屬動態弧線行進提示版本</div>
+
+    <div id="setup-panel">
+        <h2 style="color: var(--primary-color); margin-top:0;">設定玩家數與姓名</h2>
+        <div class="form-group">
+            <label for="player-count">選擇參賽人數 (2 - 4人)：</label>
+            <select id="player-count" onchange="updateNameInputs()">
+                <option value="2">2 人親密對決</option>
+                <option value="3">3 人家族混戰</option>
+                <option value="4" selected>4 人派對大亂斗</option>
+            </select>
+        </div>
+        <div id="name-inputs-container"></div>
+        <button onclick="startGame()">開始運動會！</button>
+    </div>
+
+    <div id="game-container">
+        <div id="info-panel">
+            <div id="status-msg">準備開跑...</div>
+            <div class="player-chips" id="player-chips-container"></div>
+        </div>
+
+        <div id="game-board">
+            <div id="center-pool"></div>
+            <div id="single-arrow-container"></div>
+            <div id="chickens-container"></div>
+        </div>
+        <button onclick="location.reload()" style="background-color: #6c757d; padding: 10px 25px; font-size: 15px;">返回主選單</button>
+    </div>
+
+    <div id="win-overlay">
+        <div id="win-card">
+            <h1 style="font-size: 42px; color: #e07a5f; margin: 0;">🏆 拔毛大師誕生 🏆</h1>
+            <h2 id="winner-announcement" style="margin: 25px 0; color: #2f3e46; font-size: 26px;">某某某贏了！</h2>
+            <button onclick="location.reload()">再戰一局</button>
+        </div>
+    </div>
+
+    <script>
+        const DISTINCTION_PATTERNS = [
+            { id: 1, symbol: "🍎", bgClass: "pattern-bg-1" },
+            { id: 2, symbol: "🥕", bgClass: "pattern-bg-2" },
+            { id: 3, symbol: "🌻", bgClass: "pattern-bg-3" },
+            { id: 4, symbol: "🐳", bgClass: "pattern-bg-4" },
+            { id: 5, symbol: "🐢", bgClass: "pattern-bg-5" },
+            { id: 6, symbol: "🍇", bgClass: "pattern-bg-6" },
+            { id: 7, symbol: "🌸", bgClass: "pattern-bg-7" },
+            { id: 8, symbol: "👻", bgClass: "pattern-bg-8" },
+            { id: 9, symbol: "🌲", bgClass: "pattern-bg-9" },
+            { id: 10, symbol: "🐌", bgClass: "pattern-bg-10" },
+            { id: 11, symbol: "🍀", bgClass: "pattern-bg-11" },
+            { id: 12, symbol: "🍄", bgClass: "pattern-bg-12" }
+        ];
+
+        let trackPatterns = [...DISTINCTION_PATTERNS, ...DISTINCTION_PATTERNS]; 
+        let centerPatterns = [...DISTINCTION_PATTERNS];
+        let players = [];
+        let currentPlayerIndex = 0;
+        let trackPositions = []; 
+        let isProcessingFlip = false;
+        let targetTrackIndex = -1; 
+
+        function updateNameInputs() {
+            const count = parseInt(document.getElementById('player-count').value);
+            const container = document.getElementById('name-inputs-container');
+            container.innerHTML = '';
+            const defaultNames = ["紅隊小雞", "藍隊小雞", "綠隊小雞", "橘隊小雞"];
+            for (let i = 0; i < count; i++) {
+                container.innerHTML += `
+                    <div class="form-group">
+                        <label>玩家 ${i+1} 姓名：</label>
+                        <input type="text" id="player-name-${i}" value="${defaultNames[i]}" maxlength="8">
+                    </div>
+                `;
+            }
+        }
+        updateNameInputs();
+
+        function shuffle(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+            return array;
+        }
+
+        function startGame() {
+            const count = parseInt(document.getElementById('player-count').value);
+            players = [];
+            for (let i = 0; i < count; i++) {
+                const nameInput = document.getElementById(`player-name-${i}`);
+                players.push({
+                    id: i,
+                    name: nameInput.value.trim() || `玩家 ${i+1}`,
+                    position: 0, 
+                    feathers: 1  
+                });
+            }
+
+            shuffle(trackPatterns);
+            shuffle(centerPatterns);
+
+            const gap = Math.floor(24 / count);
+            players.forEach((player, index) => { player.position = index * gap; });
+
+            document.getElementById('setup-panel').style.display = 'none';
+            document.getElementById('game-container').style.display = 'flex';
+
+            renderBoard();
+            renderCenterPool();
+            renderPlayersStatus();
+            calculateNextTarget();
+            updateCurrentPlayerUI();
+        }
+
+        // 建立外圍24張蛋形跑道
+        function renderBoard() {
+            const board = document.getElementById('game-board');
+            const oldTracks = board.querySelectorAll('.track-card');
+            oldTracks.forEach(el => el.remove());
+
+            const totalCards = 24;
+            const rx = 370; 
+            const ry = 240; 
+            const cx = 425; 
+            const cy = 300; 
+
+            trackPositions = [];
+
+            for (let i = 0; i < totalCards; i++) {
+                const angle = (i / totalCards) * 2 * Math.PI - Math.PI / 2;
+                const x = cx + rx * Math.cos(angle) - 38; 
+                const y = cy + ry * Math.sin(angle) - 50; 
+
+                trackPositions.push({ x: x + 38, y: y + 50, angle: angle });
+
+                const card = document.createElement('div');
+                card.className = `track-card ${trackPatterns[i].bgClass}`;
+                card.style.left = `${x}px`;
+                card.style.top = `${y}px`;
+                
+                const deg = (angle * 180 / Math.PI) + 90;
+                card.style.transform = `rotate(${deg}deg)`;
+                card.innerHTML = trackPatterns[i].symbol;
+                card.id = `track-${i}`;
+
+                board.appendChild(card);
+            }
+            renderChickens();
+        }
+
+        function renderCenterPool() {
+            const pool = document.getElementById('center-pool');
+            pool.innerHTML = '';
+            centerPatterns.forEach((pattern, index) => {
+                const card = document.createElement('div');
+                card.className = 'center-card';
+                card.id = `center-${index}`;
+                card.dataset.index = index;
+                card.dataset.patternId = pattern.id;
+                card.addEventListener('click', function() { handleCardFlip(this); });
+                pool.appendChild(card);
+            });
+        }
+
+        // 計算下一格並動態繪製該名玩家前方的「弧形前進路徑箭頭」
+        function calculateNextTarget() {
+            for(let i=0; i<24; i++) {
+                const tc = document.getElementById(`track-${i}`);
+                if(tc) tc.classList.remove('target-highlight');
+            }
+
+            if (players.length === 0) return;
+            const activePlayer = players[currentPlayerIndex];
+            
+            let nextPos = (activePlayer.position + 1) % 24;
+            while (true) {
+                let chickenOnNext = players.find(p => p.position === nextPos && p.id !== activePlayer.id);
+                if (chickenOnNext) {
+                    nextPos = (nextPos + 1) % 24;
+                } else {
+                    break;
+                }
+            }
+            targetTrackIndex = nextPos;
+            
+            const targetCard = document.getElementById(`track-${targetTrackIndex}`);
+            if (targetCard) targetCard.classList.add('target-highlight');
+
+            // --- 動態弧線方向提示生成器 ---
+            const arrowContainer = document.getElementById('single-arrow-container');
+            arrowContainer.innerHTML = ''; // 清空上一個
+
+            // 抓取目前玩家小雞位置的切線角度
+            const currentPosInfo = trackPositions[activePlayer.position];
+            const cx = 425; const cy = 300;
+            const rx = 370; const ry = 240;
+
+            // 計算在小雞前方稍微偏內圈的地方放置一個「弧形前進提示 ↷」
+            const arrowAngle = currentPosInfo.angle + 0.13; // 往順時針方向推一點
+            const arrowX = cx + (rx - 45) * Math.cos(arrowAngle);
+            const arrowY = cy + (ry - 45) * Math.sin(arrowAngle);
+            
+            const pathArrow = document.createElement('div');
+            pathArrow.className = 'active-path-arrow';
+            pathArrow.style.left = `${arrowX - 25}px`;
+            pathArrow.style.top = `${arrowY - 25}px`;
+            
+            // 根據切線動態旋轉弧形箭頭，使其順著圓弧指引
+            const arrowDeg = (arrowAngle * 180 / Math.PI) + 120;
+            pathArrow.style.transform = `rotate(${arrowDeg}deg)`;
+            pathArrow.innerHTML = "↷"; // 優雅的弧形前進箭頭
+            
+            arrowContainer.appendChild(pathArrow);
+        }
+
+        function renderChickens() {
+            const container = document.getElementById('chickens-container');
+            container.innerHTML = '';
+
+            players.forEach(player => {
+                const pos = trackPositions[player.position];
+                const chicken = document.createElement('div');
+                chicken.className = `chicken p-color-${player.id}`;
+                
+                const offsetRadius = 22;
+                const chickenX = pos.x - 23 - offsetRadius * Math.cos(pos.angle);
+                const chickenY = pos.y - 23 - offsetRadius * Math.sin(pos.angle);
+
+                chicken.style.left = `${chickenX}px`;
+                chicken.style.top = `${chickenY}px`;
+                chicken.innerHTML = player.name.charAt(0);
+
+                if (player.feathers > 0) {
+                    const featherBadge = document.createElement('div');
+                    featherBadge.className = 'feather-count';
+                    featherBadge.innerHTML = `🪶${player.feathers}`;
+                    chicken.appendChild(featherBadge);
+                }
+                container.appendChild(chicken);
+            });
+        }
+
+        function renderPlayersStatus() {
+            const container = document.getElementById('player-chips-container');
+            container.innerHTML = '';
+            players.forEach(p => {
+                container.innerHTML += `
+                    <div class="player-status-card p-color-${p.id}" id="status-card-${p.id}">
+                        <span>${p.name}</span>
+                        <span>(🪶 × ${p.feathers})</span>
+                    </div>
+                `;
+            });
+        }
+
+        function updateCurrentPlayerUI() {
+            players.forEach(p => {
+                const card = document.getElementById(`status-card-${p.id}`);
+                if (card) card.classList.remove('active-player-border');
+            });
+            const activeCard = document.getElementById(`status-card-${players[currentPlayerIndex].id}`);
+            if (activeCard) activeCard.classList.add('active-player-border');
+
+            const activePlayer = players[currentPlayerIndex];
+            const targetSymbol = trackPatterns[targetTrackIndex].symbol;
+            document.getElementById('status-msg').innerHTML = `輪到 <span style="text-decoration: underline;">${activePlayer.name}</span> 翻牌 ➡️ 請找出：<b>${targetSymbol}</b>`;
+        }
+
+        function handleCardFlip(cardElement) {
+            if (isProcessingFlip || cardElement.classList.contains('flipped')) return;
+
+            isProcessingFlip = true;
+            const patternIndex = parseInt(cardElement.dataset.index);
+            const patternObj = centerPatterns[patternIndex];
+
+            cardElement.classList.add('flipped', patternObj.bgClass);
+            cardElement.innerHTML = patternObj.symbol;
+
+            const activePlayer = players[currentPlayerIndex];
+            const targetTrackPatternId = trackPatterns[targetTrackIndex].id;
+
+            if (patternObj.id === targetTrackPatternId) {
+                document.getElementById('status-msg').innerHTML = `✨ 完美配對！ <b>${activePlayer.name}</b> 順時針向前衝！`;
+                
+                setTimeout(() => {
+                    let nextPosition = (activePlayer.position + 1) % 24;
+                    let leapedPlayers = [];
+
+                    while (true) {
+                        let chickenOnNext = players.find(p => p.position === nextPosition && p.id !== activePlayer.id);
+                        if (chickenOnNext) {
+                            leapedPlayers.push(chickenOnNext);
+                            nextPosition = (nextPosition + 1) % 24;
+                        } else {
+                            break;
+                        }
+                    }
+
+                    if (leapedPlayers.length > 0) {
+                        leapedPlayers.forEach(victim => {
+                            activePlayer.feathers += victim.feathers;
+                            victim.feathers = 0;
+                        });
+                    }
+
+                    activePlayer.position = nextPosition;
+                    
+                    renderChickens();
+                    renderPlayersStatus();
+                    
+                    if (activePlayer.feathers === players.length) {
+                        endGame(activePlayer.name);
+                        return;
+                    }
+
+                    cardElement.classList.remove('flipped', patternObj.bgClass);
+                    cardElement.innerHTML = '';
+                    isProcessingFlip = false;
+                    
+                    calculateNextTarget();
+                    updateCurrentPlayerUI();
+                }, 1100);
+
+            } else {
+                document.getElementById('status-msg').innerHTML = `❌ 記錯囉！蓋回卡片，換下一位小雞就位...`;
+                
+                setTimeout(() => {
+                    cardElement.classList.remove('flipped', patternObj.bgClass);
+                    cardElement.innerHTML = '';
+                    
+                    currentPlayerIndex = (currentPlayerIndex + 1) % players.length;
+                    isProcessingFlip = false;
+                    
+                    calculateNextTarget();
+                    updateCurrentPlayerUI();
+                }, 1400);
+            }
+        }
+
+        function endGame(winnerName) {
+            document.getElementById('winner-announcement').innerHTML = `恭喜 【${winnerName}】 成功拔光對手，榮獲雞王寶座！`;
+            document.getElementById('win-overlay').style.display = 'flex';
+        }
+    </script>
+</body>
+</html>

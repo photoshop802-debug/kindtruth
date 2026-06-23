@@ -1,0 +1,879 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>形意棋 Onitama - 動態終極版</title>
+    <style>
+        :root {
+            --bg-color: #f5f2eb;
+            --board-bg: #8a7968;
+            --blue-color: #2b5cb7;
+            --red-color: #c82333;
+            --accent-color: #726252;
+            --cell-size: 75px;
+        }
+        body {
+            font-family: 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+            background-color: var(--bg-color);
+            margin: 0;
+            padding: 10px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            user-select: none;
+            overflow-x: hidden;
+        }
+        h1 { margin: 5px 0 2px 0; color: #4a3c31; font-size: 26px; text-shadow: 1px 1px 2px rgba(0,0,0,0.1); }
+        
+        /* 1. 初始設定畫面 */
+        #setup-screen {
+            background: white;
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+            max-width: 450px;
+            width: 100%;
+            text-align: center;
+            border-top: 8px solid var(--accent-color);
+            margin-top: 20px;
+        }
+        .form-group { margin-bottom: 15px; text-align: left; }
+        .form-group label { display: block; margin-bottom: 5px; font-weight: bold; color: #444; }
+        .form-group input, .form-group select { width: 100%; padding: 10px; box-sizing: border-box; border: 1px solid #ccc; border-radius: 6px; font-size: 16px; background: #fafafa; }
+        .radio-group { display: flex; gap: 20px; margin-bottom: 10px; justify-content: center; }
+        .btn { background: var(--accent-color); color: white; border: none; padding: 12px 24px; font-size: 18px; border-radius: 6px; cursor: pointer; width: 100%; font-weight: bold; transition: 0.2s; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        .btn:hover { background: #5c4e41; transform: translateY(-1px); }
+
+        /* 2. 主遊戲介面 (左右佈局) */
+        #game-screen { display: none; width: 100%; max-width: 1250px; position: relative; }
+        
+        /* 計時器樣式 */
+        #timer-container {
+            width: 100%;
+            max-width: 500px;
+            background: #e0dbcf;
+            height: 12px;
+            border-radius: 6px;
+            margin: 5px auto 15px auto;
+            overflow: hidden;
+            position: relative;
+            box-shadow: inset 0 2px 4px rgba(0,0,0,0.1);
+        }
+        #timer-bar {
+            height: 100%;
+            width: 100%;
+            background: linear-gradient(90deg, #67c23a, #e6a23c);
+            transition: width 0.1s linear, background-color 0.3s;
+        }
+        #timer-bar.warning {
+            background: #f56c6c;
+            animation: pulse-bar 0.5s infinite alternate;
+        }
+        @keyframes pulse-bar { from { opacity: 0.6; } to { opacity: 1; } }
+
+        .game-container {
+            display: flex;
+            flex-direction: row;
+            justify-content: center;
+            align-items: center;
+            gap: 20px;
+        }
+
+        /* 玩家區域與戰俘收容所 */
+        .player-area {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 15px;
+            border-radius: 12px;
+            background: rgba(255,255,255,0.7);
+            border: 3px solid transparent;
+            min-width: 220px;
+            position: relative;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.05);
+            transition: border-color 0.3s, box-shadow 0.3s;
+        }
+        .player-area.active {
+            border-color: #e6a23c;
+            background: rgba(255, 249, 235, 0.95);
+            box-shadow: 0 0 20px rgba(230, 162, 60, 0.3);
+        }
+        .player-name { font-size: 22px; font-weight: bold; margin-bottom: 8px; }
+        .blue-side .player-name { color: var(--blue-color); }
+        .red-side .player-name { color: var(--red-color); }
+
+        /* 俘虜收容區 */
+        .prison-yard {
+            display: flex;
+            gap: 5px;
+            min-height: 45px;
+            width: 100%;
+            background: rgba(0,0,0,0.05);
+            border-radius: 6px;
+            padding: 5px;
+            box-sizing: border-box;
+            margin-bottom: 12px;
+            align-items: center;
+            justify-content: center;
+            border: 1px dashed #aaa;
+        }
+        .prison-yard::before {
+            content: "戰俘營：";
+            font-size: 12px;
+            color: #777;
+            position: absolute;
+            left: 25px;
+        }
+
+        /* 中央棋盤架構 */
+        .board-wrapper { display: flex; flex-direction: column; align-items: center; }
+        .board {
+            display: grid;
+            grid-template-columns: repeat(5, var(--cell-size));
+            grid-template-rows: repeat(5, var(--cell-size));
+            gap: 4px;
+            background-color: var(--board-bg);
+            padding: 8px;
+            border-radius: 10px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.25);
+            position: relative;
+        }
+        /* 倒數危急時棋盤震動閃爍特效 */
+        .board.panic {
+            animation: panic-border 0.2s infinite alternate, shake 0.1s infinite;
+        }
+        @keyframes panic-border { from { box-shadow: 0 0 5px #f56c6c; } to { box-shadow: 0 0 25px #f56c6c; } }
+        @keyframes shake { 0% { transform: translate(1px, 1px); } 50% { transform: translate(-1px, -1px); } 100% { transform: translate(1px, -1px); } }
+
+        .cell {
+            background-color: #fdfaf4;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+            cursor: pointer;
+            border-radius: 4px;
+        }
+        .cell.throne-blue { border-left: 6px solid var(--blue-color); background-color: #edf3fe; }
+        .cell.throne-red { border-right: 6px solid var(--red-color); background-color: #fdf2f2; }
+        .cell.selected { background-color: #ffe6bc; }
+        .cell.valid-move::after {
+            content: '';
+            width: 22px;
+            height: 22px;
+            background-color: rgba(103, 194, 58, 0.75);
+            border-radius: 50%;
+            position: absolute;
+            z-index: 5;
+            animation: pulse-move 0.8s infinite alternate;
+        }
+        @keyframes pulse-move { from { transform: scale(0.9); opacity: 0.6; } to { transform: scale(1.1); opacity: 1; } }
+
+        /* 棋子基本樣式與轉換動畫 */
+        .piece {
+            width: 54px;
+            height: 54px;
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-weight: bold;
+            font-size: 16px;
+            color: white;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.3);
+            z-index: 10;
+            transition: top 0.4s ease-in-out, left 0.4s ease-in-out, transform 0.2s;
+        }
+        .piece.blue { background: radial-gradient(circle at 30% 30%, #528bf2, var(--blue-color)); }
+        .piece.red { background: radial-gradient(circle at 30% 30%, #f77878, var(--red-color)); }
+        .piece.master { border: 3px solid #ffd700; font-size: 19px; box-shadow: 0 0 8px #ffd700, 0 4px 8px rgba(0,0,0,0.4); }
+        .piece.in-prison { width: 32px; height: 32px; font-size: 11px; box-shadow: none; opacity: 0.85; transition: none !important; }
+
+        /* 卡牌與傳遞過渡動畫 */
+        .cards-container { display: flex; flex-direction: column; gap: 15px; width: 100%; min-height: 380px; }
+        .card {
+            background: white;
+            border: 2px solid #ccc;
+            border-radius: 8px;
+            padding: 8px;
+            cursor: pointer;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.06);
+            width: 160px;
+            transition: transform 0.4s cubic-bezier(0.25, 0.8, 0.25, 1), left 0.4s, top 0.4s, border-color 0.2s, box-shadow 0.2s;
+            z-index: 20;
+        }
+        .card.selected { border-color: #e6a23c; box-shadow: 0 0 15px rgba(230, 162, 60, 0.5); transform: scale(1.04); }
+        .card-name { font-size: 18px; font-weight: bold; margin-bottom: 4px; color: #333; }
+        
+        /* 卡牌格點預覽 */
+        .card-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 14px);
+            grid-template-rows: repeat(5, 14px);
+            gap: 1px;
+            background: #e0e0e0;
+            padding: 1px;
+            margin-bottom: 4px;
+        }
+        .mini-cell { background: white; }
+        .mini-cell.center { background: #444; }
+        .mini-cell.valid { background: #c82333; }
+        .card-stamp { font-size: 11px; padding: 1px 5px; border-radius: 4px; color: white; font-weight: bold; }
+        .stamp-blue { background-color: var(--blue-color); }
+        .stamp-red { background-color: var(--red-color); }
+
+        /* 未來牌（中央流轉區）*/
+        .center-area { margin: 10px 0; text-align: center; display: flex; flex-direction: column; align-items: center; min-height: 180px; }
+        .center-title { font-weight: bold; color: #555; margin-bottom: 5px; font-size: 14px; letter-spacing: 1px; }
+        #center-card-slot { width: 180px; height: 150px; display: flex; justify-content: center; align-items: center; position: relative; }
+
+        /* 提示與動態彈出結算 */
+        #info-msg { font-size: 20px; font-weight: bold; color: #4a3c31; margin: 8px 0; min-height: 30px; text-align: center; }
+        #info-msg.warning-text { color: #f56c6c; animation: blink 0.4s infinite alternate; }
+        @keyframes blink { from { opacity: 0.4; } to { opacity: 1; } }
+
+        #winner-screen { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.75); z-index: 1000; justify-content: center; align-items: center; flex-direction: column; color: white; }
+        #winner-msg { font-size: 38px; font-weight: bold; margin-bottom: 20px; text-align: center; }
+    </style>
+</head>
+<body>
+
+    <h1>形意棋 Onitama (動態終極版)</h1>
+    <div id="info-msg">請先設定對局參數</div>
+
+    <div id="setup-screen">
+        <h2 style="margin-top:0; color:var(--accent-color);">新局設定</h2>
+        <div class="form-group">
+            <label>遊戲模式</label>
+            <div class="radio-group">
+                <label><input type="radio" name="gameMode" value="pvp" checked onchange="toggleAiSetup(false)"> 雙人對抗 (1vs1)</label>
+                <label><input type="radio" name="gameMode" value="pve" onchange="toggleAiSetup(true)"> 單人打電腦 (vs AI)</label>
+            </div>
+        </div>
+        <div class="form-group">
+            <label>每步時間限制</label>
+            <select id="time-limit-select">
+                <option value="10">10 秒 (超刺激快棋)</option>
+                <option value="20">20 秒</option>
+                <option value="30" selected>30 秒 (標準對局)</option>
+                <option value="60">1 分鐘</option>
+                <option value="999999">無限制</option>
+            </select>
+        </div>
+        <div class="form-group">
+            <label>左方玩家 (藍方)</label>
+            <input type="text" id="p1-name" value="玩家 A">
+        </div>
+        <div class="form-group" id="p2-group">
+            <label>右方玩家 (紅方)</label>
+            <input type="text" id="p2-name" value="玩家 B">
+        </div>
+        <button class="btn" onclick="startGame()">建立戰局</button>
+    </div>
+
+    <div id="game-screen">
+        <div id="timer-container"><div id="timer-bar"></div></div>
+
+        <div class="game-container">
+            <div class="player-area blue-side" id="area-blue">
+                <div class="player-name" id="label-blue">藍方</div>
+                <div class="prison-yard" id="prison-blue"></div>
+                <div class="cards-container" id="cards-blue"></div>
+            </div>
+
+            <div class="board-wrapper">
+                <div class="center-area">
+                    <div class="center-title">✦ 未來輪轉（場中央卡牌）✦</div>
+                    <div id="center-card-slot"></div>
+                </div>
+                <div class="board" id="board"></div>
+            </div>
+
+            <div class="player-area red-side" id="area-red">
+                <div class="player-name" id="label-red">紅方</div>
+                <div class="prison-yard" id="prison-red"></div>
+                <div class="cards-container" id="cards-red"></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="winner-screen">
+        <div id="winner-msg">勝負未定</div>
+        <button class="btn" style="width:auto; padding:12px 50px;" onclick="location.reload()">再戰一局</button>
+    </div>
+
+    <script>
+        // 16張卡牌移動向量基準定義 (由正中央黑格向外，藍方向右為前，紅方向左為前)
+        const ALL_CARDS = [
+            { name: "虎", stamp: "blue", moves: [[-2,0],[1,0]] },
+            { name: "蟹", stamp: "blue", moves: [[0,1],[-1,0],[1,0]] },
+            { name: "猴", stamp: "blue", moves: [[-1,1],[1,1],[-1,-1],[1,-1]] },
+            { name: "鶴", stamp: "blue", moves: [[0,1],[1,-1],[-1,-1]] },
+            { name: "龍", stamp: "red", moves: [[-1,1],[1,1],[-2,-1],[2,-1]] },
+            { name: "馬", stamp: "red", moves: [[0,1],[-1,0],[0,-1]] },
+            { name: "象", stamp: "red", moves: [[-1,1],[-1,-1],[1,0]] },
+            { name: "螳螂", stamp: "red", moves: [[-1,1],[1,1],[0,-1]] },
+            { name: "野豬", stamp: "red", moves: [[0,1],[-1,0],[1,0]] },
+            { name: "蛙", stamp: "red", moves: [[-1,1],[1,-1],[0,-2]] },
+            { name: "兔", stamp: "blue", moves: [[1,1],[-1,-1],[0,-2]] },
+            { name: "鰻", stamp: "blue", moves: [[-1,1],[1,0],[0,-1]] },
+            { name: "雞", stamp: "red", moves: [[-1,1],[1,-1],[0,1],[0,-1]] },
+            { name: "牛", stamp: "red", moves: [[0,1],[1,0],[0,-1]] },
+            { name: "蛇", stamp: "blue", moves: [[0,1],[-1,-1],[1,-1]] },
+            { name: "鵝", stamp: "blue", moves: [[-1,1],[0,1],[1,-1],[0,-1]] }
+        ];
+
+        let gameState = {
+            mode: 'pvp', p1Name: '', p2Name: '',
+            board: [], cards: { blue: [], red: [], center: null },
+            turn: 'blue', selectedCardIdx: null, selectedPiece: null, validMoves: [],
+            prison: { blue: 0, red: 0 }, // 記錄各自抓到了多少個敵方的兵
+            timeLimit: 30, timeLeft: 30, timerId: null, isAnimating: false
+        };
+
+        // 簡單的 Web Audio API 聲光提示生成音效
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        function playBeep(freq, duration) {
+            try {
+                let osc = audioCtx.createOscillator();
+                let gain = audioCtx.createGain();
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+                gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+                osc.start();
+                gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + duration);
+                osc.stop(audioCtx.currentTime + duration);
+            } catch(e){}
+        }
+
+        function toggleAiSetup(isAi) {
+            document.getElementById('p2-group').style.display = isAi ? 'none' : 'block';
+        }
+
+        function startGame() {
+            gameState.mode = document.querySelector('input[name="gameMode"]:checked').value;
+            gameState.timeLimit = parseInt(document.getElementById('time-limit-select').value, 10);
+            gameState.p1Name = document.getElementById('p1-name').value || '藍方玩家';
+            gameState.p2Name = gameState.mode === 'pve' ? '智慧電腦AI' : (document.getElementById('p2-name').value || '紅方玩家');
+
+            document.getElementById('label-blue').innerText = gameState.p1Name;
+            document.getElementById('label-red').innerText = gameState.p2Name;
+
+            let shuffled = [...ALL_CARDS].sort(() => Math.random() - 0.5);
+            gameState.cards.blue = [shuffled[0], shuffled[1]];
+            gameState.cards.red = [shuffled[2], shuffled[3]];
+            gameState.cards.center = shuffled[4];
+
+            gameState.turn = gameState.cards.center.stamp; // 先手顏色印章判定
+
+            gameState.board = Array(5).fill(null).map(() => Array(5).fill(null));
+            for(let i=0; i<5; i++) {
+                gameState.board[i][0] = { id: `b-${i}`, type: i===2 ? 'master' : 'student', color: 'blue' };
+                gameState.board[i][4] = { id: `r-${i}`, type: i===2 ? 'master' : 'student', color: 'red' };
+            }
+
+            document.getElementById('setup-screen').style.display = 'none';
+            document.getElementById('game-screen').style.display = 'block';
+
+            updateUI();
+            resetTurnTimer();
+        }
+
+        // 重置倒數計時器
+        function resetTurnTimer() {
+            clearInterval(gameState.timerId);
+            const timerBar = document.getElementById('timer-bar');
+            const boardEl = document.getElementById('board');
+            const infoEl = document.getElementById('info-msg');
+
+            timerBar.className = '';
+            boardEl.classList.remove('panic');
+            infoEl.classList.remove('warning-text');
+
+            if (gameState.timeLimit > 1000) {
+                timerBar.style.width = '100%';
+                return;
+            }
+
+            gameState.timeLeft = gameState.timeLimit;
+            timerBar.style.width = '100%';
+
+            gameState.timerId = setInterval(() => {
+                if (gameState.isAnimating) return; // 動畫傳遞卡牌進行中暫停計時
+                gameState.timeLeft -= 0.1;
+                let percent = (gameState.timeLeft / gameState.timeLimit) * 100;
+                timerBar.style.width = `${Math.max(0, percent)}%`;
+
+                // 最後 5 秒觸發聲光效果
+                if (gameState.timeLeft <= 5.0 && gameState.timeLeft > 0) {
+                    timerBar.className = 'warning';
+                    boardEl.classList.add('panic');
+                    infoEl.classList.add('warning-text');
+                    
+                    // 每秒嗶一聲提示
+                    if (Math.abs((gameState.timeLeft % 1) - 0.9) < 0.05) {
+                        playBeep(440, 0.12);
+                    }
+                }
+
+                // 逾時判定
+                if (gameState.timeLeft <= 0) {
+                    clearInterval(gameState.timerId);
+                    playBeep(220, 0.4);
+                    handleTimeout();
+                }
+            }, 100);
+        }
+
+        // 時間到強制棄權 PASS 並輪轉首張手牌
+        function handleTimeout() {
+            if (gameState.mode === 'pve' && gameState.turn === 'red') return; // AI 不會逾時
+            
+            const currentName = gameState.turn === 'blue' ? gameState.p1Name : gameState.p2Name;
+            alert(`【${currentName}】思考逾時！強制棄權，且其第一張招式牌直接被抽入輪換流動！`);
+            
+            gameState.selectedCardIdx = 0; // 強制輪換首張卡牌
+            animateCardTransfer(() => {
+                gameState.selectedPiece = null;
+                gameState.selectedCardIdx = null;
+                gameState.validMoves = [];
+                gameState.turn = gameState.turn === 'blue' ? 'red' : 'blue';
+                updateUI();
+                resetTurnTimer();
+                checkAiTurn();
+            });
+        }
+
+        // 刷新渲染介面
+        function updateUI() {
+            const currentName = gameState.turn === 'blue' ? gameState.p1Name : gameState.p2Name;
+            const infoEl = document.getElementById('info-msg');
+            
+            if (infoEl.classList.contains('warning-text')) {
+                infoEl.innerHTML = `⚠️ 快點！【${currentName}】倒數危急：約 ${Math.ceil(gameState.timeLeft)} 秒！`;
+            } else {
+                infoEl.innerHTML = `輪到 <span style="color:var(--${gameState.turn}-color)">${currentName}</span> 的回合`;
+            }
+
+            document.getElementById('area-blue').classList.toggle('active', gameState.turn === 'blue');
+            document.getElementById('area-red').classList.toggle('active', gameState.turn === 'red');
+
+            // 渲染戰俘營
+            renderPrison('prison-blue', gameState.prison.blue, 'red');
+            renderPrison('prison-red', gameState.prison.red, 'blue');
+
+            // 繪製棋盤
+            const boardEl = document.getElementById('board');
+            boardEl.innerHTML = '';
+            for(let x=0; x<5; x++) {
+                for(let y=0; y<5; y++) {
+                    const cell = document.createElement('div');
+                    cell.className = 'cell';
+                    if(x===2 && y===0) cell.classList.add('throne-blue');
+                    if(x===2 && y===4) cell.classList.add('throne-red');
+
+                    if(gameState.selectedPiece && gameState.selectedPiece.x === x && gameState.selectedPiece.y === y) {
+                        cell.classList.add('selected');
+                    }
+                    if(gameState.validMoves.some(m => m.x === x && m.y === y)) {
+                        cell.classList.add('valid-move');
+                    }
+
+                    const piece = gameState.board[x][y];
+                    if(piece) {
+                        const pieceEl = document.createElement('div');
+                        pieceEl.className = `piece ${piece.color} ${piece.type==='master'?'master':''}`;
+                        pieceEl.id = piece.id;
+                        pieceEl.innerText = piece.type === 'master' ? '師' : '徒';
+                        cell.appendChild(pieceEl);
+                    }
+
+                    cell.onclick = () => handleCellClick(x, y);
+                    boardEl.appendChild(cell);
+                }
+            }
+
+            // 發牌手牌
+            if (!gameState.isAnimating) {
+                renderCardList('cards-blue', gameState.cards.blue, 'blue');
+                renderCardList('cards-red', gameState.cards.red, 'red');
+                const centerSlot = document.getElementById('center-card-slot');
+                centerSlot.innerHTML = '';
+                centerSlot.appendChild(createCardElement(gameState.cards.center, false, 'center'));
+            }
+        }
+
+        function renderPrison(containerId, count, enemyColor) {
+            const container = document.getElementById(containerId);
+            container.innerHTML = '';
+            for(let i=0; i<count; i++) {
+                const p = document.createElement('div');
+                p.className = `piece ${enemyColor} in-prison`;
+                p.innerText = '徒';
+                container.appendChild(p);
+            }
+        }
+
+        function renderCardList(containerId, cards, side) {
+            const container = document.getElementById(containerId);
+            container.innerHTML = '';
+            cards.forEach((card, idx) => {
+                const isSelected = (gameState.turn === side && gameState.selectedCardIdx === idx);
+                const cardEl = createCardElement(card, isSelected, side);
+                if(gameState.turn === side && (gameState.mode === 'pvp' || side === 'blue')) {
+                    cardEl.onclick = () => {
+                        if (gameState.isAnimating) return;
+                        gameState.selectedCardIdx = idx;
+                        gameState.selectedPiece = null;
+                        gameState.validMoves = [];
+                        updateUI();
+                    };
+                }
+                container.appendChild(cardEl);
+            });
+        }
+
+        function createCardElement(card, isSelected, side) {
+            const cardEl = document.createElement('div');
+            cardEl.className = `card ${isSelected ? 'selected' : ''}`;
+            cardEl.setAttribute('data-name', card.name);
+            
+            const nameEl = document.createElement('div');
+            nameEl.className = 'card-name';
+            nameEl.innerText = card.name;
+            cardEl.appendChild(nameEl);
+
+            const gridEl = document.createElement('div');
+            gridEl.className = 'card-grid';
+            for(let i=0; i<5; i++) {
+                for(let j=0; j<5; j++) {
+                    const miniCell = document.createElement('div');
+                    miniCell.className = 'mini-cell';
+                    if(i===2 && j===2) miniCell.classList.add('center');
+                    
+                    let dx = i - 2; let dy = j - 2;
+                    if(side === 'red') { dx = -dx; dy = -dy; }
+
+                    if(card.moves.some(m => m[0] === dx && m[1] === dy)) {
+                        miniCell.classList.add('valid');
+                    }
+                    gridEl.appendChild(miniCell);
+                }
+            }
+            cardEl.appendChild(gridEl);
+
+            const stampEl = document.createElement('div');
+            stampEl.className = `card-stamp stamp-${card.stamp}`;
+            stampEl.innerText = card.stamp === 'blue' ? '藍印先手' : '紅印先手';
+            cardEl.appendChild(stampEl);
+
+            return cardEl;
+        }
+
+        function handleCellClick(x, y) {
+            if (gameState.isAnimating) return;
+            if (gameState.mode === 'pve' && gameState.turn === 'red') return;
+
+            if (gameState.validMoves.some(m => m.x === x && m.y === y)) {
+                executeMove(gameState.selectedPiece, {x, y});
+                return;
+            }
+
+            const piece = gameState.board[x][y];
+            if (piece && piece.color === gameState.turn) {
+                if (gameState.selectedCardIdx === null) {
+                    alert("請先在側邊欄選擇一張本回合欲發動的形意招式卡！");
+                    return;
+                }
+                gameState.selectedPiece = {x, y};
+                calculateValidMoves();
+                updateUI();
+            }
+        }
+
+        function calculateValidMoves() {
+            gameState.validMoves = [];
+            if(!gameState.selectedPiece || gameState.selectedCardIdx === null) return;
+
+            const card = gameState.cards[gameState.turn][gameState.selectedCardIdx];
+            card.moves.forEach(m => {
+                let dir = gameState.turn === 'blue' ? 1 : -1;
+                let targetX = gameState.selectedPiece.x + (m[0] * dir);
+                let targetY = gameState.selectedPiece.y + (m[1] * dir);
+
+                if(targetX >= 0 && targetX < 5 && targetY >= 0 && targetY < 5) {
+                    const targetPiece = gameState.board[targetX][targetY];
+                    if(!targetPiece || targetPiece.color !== gameState.turn) {
+                        gameState.validMoves.push({x: targetX, y: targetY});
+                    }
+                }
+            });
+        }
+
+        // 執行棋子位移、吃子進戰俘營與卡牌傳遞物理動畫
+        function executeMove(from, to) {
+            gameState.isAnimating = true;
+            const movingPiece = gameState.board[from.x][from.y];
+            const targetPiece = gameState.board[to.x][to.y];
+
+            // 1. 吃子俘虜物理過渡動畫
+            if (targetPiece) {
+                const targetEl = document.getElementById(targetPiece.id);
+                const prisonContainer = document.getElementById(gameState.turn === 'blue' ? 'prison-blue' : 'prison-red');
+                
+                if (targetEl && prisonContainer) {
+                    const rectFrom = targetEl.getBoundingClientRect();
+                    // 先在畫面上虛擬追加一個俘虜棋子來算目標點
+                    const dummy = document.createElement('div');
+                    dummy.className = `piece ${targetPiece.color} in-prison`;
+                    dummy.style.visibility = 'hidden';
+                    prisonContainer.appendChild(dummy);
+                    const rectTo = dummy.getBoundingClientRect();
+                    dummy.remove();
+
+                    // 將棋子拉至全域層做滑動
+                    targetEl.style.position = 'fixed';
+                    targetEl.style.left = `${rectFrom.left}px`;
+                    targetEl.style.top = `${rectFrom.top}px`;
+                    targetEl.style.margin = '0';
+                    document.body.appendChild(targetEl);
+
+                    // 觸發物理流暢滑向戰俘營
+                    setTimeout(() => {
+                        targetEl.style.transition = 'all 0.5s cubic-bezier(0.25, 1, 0.5, 1)';
+                        targetEl.style.left = `${rectTo.left}px`;
+                        targetEl.style.top = `${rectTo.top}px`;
+                        targetEl.style.width = '32px';
+                        targetEl.style.height = '32px';
+                    }, 10);
+
+                    setTimeout(() => {
+                        targetEl.remove();
+                        if (targetPiece.type !== 'master') {
+                            gameState.prison[gameState.turn]++;
+                        }
+                        updateUI();
+                    }, 520);
+                }
+            }
+
+            // 更新實際棋盤數據陣列
+            gameState.board[to.x][to.y] = movingPiece;
+            gameState.board[from.x][from.y] = null;
+
+            // 判定勝利條件
+            if (targetPiece && targetPiece.type === 'master') {
+                endGame(gameState.turn === 'blue' ? gameState.p1Name : gameState.p2Name, "大吉大利，直接擊殺敵方師傅！");
+                return;
+            }
+            if (movingPiece.type === 'master') {
+                if (movingPiece.color === 'blue' && to.x === 2 && to.y === 4) {
+                    endGame(gameState.p1Name, "走位通神，藍方大師成功奪取紅方王位！");
+                    return;
+                }
+                if (movingPiece.color === 'red' && to.x === 2 && to.y === 0) {
+                    endGame(gameState.p2Name, "走位通神，紅方大師成功奪取藍方王位！");
+                    return;
+                }
+            }
+
+            // 2. 卡牌傳遞交換動畫
+            animateCardTransfer(() => {
+                gameState.selectedPiece = null;
+                gameState.selectedCardIdx = null;
+                gameState.validMoves = [];
+                gameState.turn = gameState.turn === 'blue' ? 'red' : 'blue';
+                gameState.isAnimating = false;
+
+                updateUI();
+                resetTurnTimer();
+                checkAiTurn();
+            });
+        }
+
+        // 卡牌物理交換軌跡核心動畫函數
+        function animateCardTransfer(callback) {
+            const side = gameState.turn;
+            const cardContainer = document.getElementById(side === 'blue' ? 'cards-blue' : 'cards-red');
+            const centerSlot = document.getElementById('center-card-slot');
+            
+            // 尋找對應的卡牌 DOM
+            const handCardsDOM = cardContainer.querySelectorAll('.card');
+            const usedCardDOM = handCardsDOM[gameState.selectedCardIdx];
+            const centerCardDOM = centerSlot.querySelector('.card');
+
+            if (!usedCardDOM || !centerCardDOM) {
+                // 如果找不到實體DOM，直接切換數據並退出
+                proceedCardDataSwap();
+                callback();
+                return;
+            }
+
+            const rectUsed = usedCardDOM.getBoundingClientRect();
+            const rectCenter = centerCardDOM.getBoundingClientRect();
+
+            // 為了製造物理軌跡，我們複製兩個臨時件在全域執行漂移
+            const flyerUsed = usedCardDOM.cloneNode(true);
+            const flyerCenter = centerCardDOM.cloneNode(true);
+
+            flyerUsed.style.position = 'fixed';
+            flyerUsed.style.left = `${rectUsed.left}px`;
+            flyerUsed.style.top = `${rectUsed.top}px`;
+            flyerUsed.style.margin = '0';
+            flyerUsed.style.zIndex = '999';
+
+            flyerCenter.style.position = 'fixed';
+            flyerCenter.style.left = `${rectCenter.left}px`;
+            flyerCenter.style.top = `${rectCenter.top}px`;
+            flyerCenter.style.margin = '0';
+            flyerCenter.style.zIndex = '998';
+
+            // 隱藏原生正在移動的卡牌
+            usedCardDOM.style.visibility = 'hidden';
+            centerCardDOM.style.visibility = 'hidden';
+
+            document.body.appendChild(flyerUsed);
+            document.body.appendChild(flyerCenter);
+
+            // 尋找未來牌要滑入的空位
+            let rectTargetHand = rectUsed; 
+
+            setTimeout(() => {
+                // 飛出物理動效
+                flyerUsed.style.transition = 'all 0.5s cubic-bezier(0.25, 1, 0.5, 1)';
+                flyerUsed.style.left = `${rectCenter.left}px`;
+                flyerUsed.style.top = `${rectCenter.top}px`;
+
+                flyerCenter.style.transition = 'all 0.5s cubic-bezier(0.25, 1, 0.5, 1)';
+                // 場中央牌會滑向「對方」的空手牌格（此處簡化為平滑滑向對手大區段）
+                const enemyYard = document.getElementById(side === 'blue' ? 'cards-red' : 'cards-blue');
+                const enemyRect = enemyYard.getBoundingClientRect();
+                flyerCenter.style.left = `${enemyRect.left + 20}px`;
+                flyerCenter.style.top = `${enemyRect.top + 50}px`;
+                flyerCenter.style.opacity = '0.3';
+            }, 20);
+
+            setTimeout(() => {
+                flyerUsed.remove();
+                flyerCenter.remove();
+                
+                proceedCardDataSwap();
+                callback();
+            }, 520);
+        }
+
+        function proceedCardDataSwap() {
+            const side = gameState.turn;
+            const usedCard = gameState.cards[side][gameState.selectedCardIdx];
+            gameState.cards[side][gameState.selectedCardIdx] = gameState.cards.center;
+            gameState.cards.center = usedCard;
+        }
+
+        function endGame(winnerName, reason) {
+            clearInterval(gameState.timerId);
+            updateUI();
+            document.getElementById('winner-msg').innerHTML = `👑 <span style="color:#ffd700">${winnerName}</span> 榮耀勝出！<br><span style="font-size:18px; font-weight:normal; color:#ddd; display:block; margin-top:10px;">原因: ${reason}</span>`;
+            document.getElementById('winner-screen').style.display = 'flex';
+        }
+
+        function checkAiTurn() {
+            if(gameState.mode === 'pve' && gameState.turn === 'red') {
+                setTimeout(makeAiMove, 700); // 給予電腦一定的思考裝模作樣時間
+            }
+        }
+
+        // 智慧型電腦 AI 估值器
+        function makeAiMove() {
+            let allLegalMoves = [];
+
+            for(let cardIdx = 0; cardIdx < 2; cardIdx++) {
+                const card = gameState.cards.red[cardIdx];
+                for(let x=0; x<5; x++) {
+                    for(let y=0; y<5; y++) {
+                        const piece = gameState.board[x][y];
+                        if(piece && piece.color === 'red') {
+                            card.moves.forEach(m => {
+                                let targetX = x + (m[0] * -1); // 紅方反向
+                                let targetY = y + (m[1] * -1);
+                                if(targetX >= 0 && targetX < 5 && targetY >= 0 && targetY < 5) {
+                                    const targetPiece = gameState.board[targetX][targetY];
+                                    if(!targetPiece || targetPiece.color !== 'red') {
+                                        allLegalMoves.push({
+                                            from: {x, y}, to: {x: targetX, y: targetY},
+                                            cardIdx: cardIdx, piece: piece, target: targetPiece
+                                        });
+                                    }
+                                }
+                            });
+                        }
+                    }
+                }
+            }
+
+            if(allLegalMoves.length === 0) {
+                // 逼不得已 Pass
+                proceedCardDataSwap();
+                gameState.turn = 'blue';
+                updateUI();
+                resetTurnTimer();
+                return;
+            }
+
+            // 權重打分
+            allLegalMoves.forEach(move => {
+                let score = 0;
+                if(move.target && move.target.type === 'master') score += 10000;
+                if(move.piece.type === 'master' && move.to.x === 2 && move.to.y === 0) score += 9000;
+                if(move.target && move.target.type === 'student') score += 120;
+
+                if(move.piece.type === 'master') {
+                    let oldDist = Math.abs(move.from.x - 2) + Math.abs(move.from.y - 0);
+                    let newDist = Math.abs(move.to.x - 2) + Math.abs(move.to.y - 0);
+                    score += (oldDist - newDist) * 20;
+                } else {
+                    score += (move.from.y - move.to.y) * 8; 
+                }
+
+                if(move.piece.type === 'master' && isCellThreatened(move.from.x, move.from.y)) score += 60;
+                if(isCellThreatened(move.to.x, move.to.y)) {
+                    score -= (move.piece.type === 'master' ? 600 : 90);
+                }
+                move.score = score;
+            });
+
+            allLegalMoves.sort((a, b) => b.score - a.score);
+            let bestScore = allLegalMoves[0].score;
+            let candidates = allLegalMoves.filter(m => m.score === bestScore);
+            let chosenMove = candidates[Math.floor(Math.random() * candidates.length)];
+
+            gameState.selectedCardIdx = chosenMove.cardIdx;
+            executeMove(chosenMove.from, chosenMove.to);
+        }
+
+        function isCellThreatened(targetX, targetY) {
+            for(let card of gameState.cards.blue) {
+                for(let x=0; x<5; x++) {
+                    for(let y=0; y<5; y++) {
+                        const piece = gameState.board[x][y];
+                        if(piece && piece.color === 'blue') {
+                            for(let m of card.moves) {
+                                let nextX = x + m[0];
+                                let nextY = y + m[1];
+                                if(nextX === targetX && nextY === targetY) return true;
+                            }
+                        }
+                    }
+                }
+            }
+            return false;
+        }
+    </script>
+</body>
+</html>

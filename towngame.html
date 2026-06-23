@@ -1,0 +1,862 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>魔法高塔 - Der verzauberte Turm</title>
+    <style>
+        :root {
+            --primary: #4a148c;
+            --accent: #ffab40;
+            --hero-color: #e53935;
+            --wizard-color: #1e88e5;
+            --bg-color: #1a1a2e;
+        }
+        body {
+            font-family: 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+            background-color: var(--bg-color);
+            color: #fff;
+            margin: 0;
+            padding: 15px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            user-select: none;
+            overflow-x: hidden;
+        }
+        h1 { margin: 5px 0 15px 0; color: var(--accent); text-shadow: 0 0 10px rgba(255,171,64,0.5); font-size: 26px; }
+        
+        #setup-screen {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+            backdrop-filter: blur(4px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            max-width: 450px;
+            width: 100%;
+            box-sizing: border-box;
+        }
+        .input-group { margin-bottom: 12px; }
+        label { display: block; margin-bottom: 5px; color: #bbb; font-size: 14px;}
+        input, select, button {
+            width: 100%; padding: 10px; border-radius: 6px; border: none;
+            box-sizing: border-box; font-size: 16px;
+        }
+        input, select { background: #2a2a40; color: #fff; border: 1px solid #444; }
+        button {
+            background: linear-gradient(135deg, #6a1b9a, #4a148c); color: white;
+            font-weight: bold; cursor: pointer; transition: 0.2s; margin-top: 10px;
+        }
+        button:hover { filter: brightness(1.2); }
+        .player-name-input { margin-top: 8px; }
+        
+        #game-screen { 
+            display: none; 
+            width: 100%; 
+            max-width: 920px; 
+            box-sizing: border-box;
+        }
+        .game-container { 
+            display: flex; 
+            flex-direction: row; 
+            gap: 20px; 
+            justify-content: center; 
+            align-items: flex-start;
+            width: 100%;
+        }
+        
+        .map-area {
+            flex: 0 0 550px;
+        }
+        canvas { 
+            background: #253342; 
+            border-radius: 8px; 
+            box-shadow: 0 4px 15px rgba(0,0,0,0.5); 
+            touch-action: none;
+            display: block;
+        }
+        
+        .control-panel { 
+            flex: 1; 
+            min-width: 310px;
+            display: flex; 
+            flex-direction: column; 
+            gap: 12px; 
+            background: rgba(255, 255, 255, 0.03);
+            padding: 15px;
+            border-radius: 8px;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            box-sizing: border-box;
+        }
+        
+        .status-box { 
+            background: #22223b; 
+            padding: 14px; 
+            border-radius: 8px; 
+            border-left: 6px solid var(--accent); 
+            font-size: 16px;
+            line-height: 1.4;
+            transition: all 0.3s ease;
+        }
+        .status-box.wizard-turn {
+            background: #0d1b2a;
+            border-left-color: var(--wizard-color);
+            box-shadow: 0 0 12px rgba(30, 136, 229, 0.4);
+            border-top: 1px solid rgba(30, 136, 229, 0.2);
+            border-bottom: 1px solid rgba(30, 136, 229, 0.2);
+        }
+        .status-box.hero-turn {
+            background: #2b0f14;
+            border-left-color: var(--hero-color);
+            box-shadow: 0 0 12px rgba(229, 57, 53, 0.4);
+            border-top: 1px solid rgba(229, 57, 53, 0.2);
+            border-bottom: 1px solid rgba(229, 57, 53, 0.2);
+        }
+        
+        .dice-area { display: flex; gap: 12px; justify-content: center; margin: 8px 0; }
+        .dice {
+            width: 55px; height: 55px; border-radius: 8px; display: flex; align-items: center;
+            justify-content: center; font-weight: bold; font-size: 16px; box-shadow: 0 4px 8px rgba(0,0,0,0.3);
+            border: 2px solid #fff; text-align: center; line-height: 1.2;
+        }
+        .dice-symbol.red { background: var(--hero-color); color: white; }
+        .dice-symbol.blue { background: var(--wizard-color); color: white; }
+        .dice-num { background: #fff; color: #333; font-size: 22px; position: relative;}
+        .dice-num .num-h { color: var(--hero-color); font-size: 13px; position: absolute; top: 2px; left: 6px; font-weight: bold;}
+        .dice-num .num-w { color: var(--wizard-color); font-size: 13px; position: absolute; bottom: 2px; right: 6px; font-weight: bold;}
+
+        #game-log { 
+            height: 180px; 
+            overflow-y: auto; 
+            font-size: 13px; 
+            background: #111; 
+            border-left: 5px solid #81c784; 
+            padding: 8px;
+            border-radius: 8px;
+            line-height: 1.6;
+        }
+        #game-log div { margin-bottom: 4px; border-bottom: 1px solid #222; padding-bottom: 2px; }
+        
+        .modal {
+            position: fixed; top:0; left:0; width:100%; height:100%; background: rgba(0,0,0,0.85);
+            display: none; align-items: center; justify-content: center; z-index: 100;
+        }
+        .modal-content {
+            background: #2a1b40; padding: 25px; border-radius: 12px; text-align: center;
+            border: 2px solid var(--accent); max-width: 80%; box-shadow: 0 0 20px rgba(255,171,64,0.3);
+        }
+        
+        #key-alert {
+            position: fixed; top: 20px; background: rgba(255,171,64,0.9); color: #000;
+            padding: 10px 20px; border-radius: 20px; font-weight: bold; font-size: 18px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.5); pointer-events: none; display: none; z-index: 99;
+            animation: bounce 0.5s infinite alternate;
+        }
+        @keyframes bounce { from { transform: translateY(0); } to { transform: translateY(-10px); } }
+
+        @media (max-width: 850px) {
+            .game-container { flex-direction: column; align-items: center; }
+            .map-area, .control-panel { width: 100%; max-width: 550px; flex: none; }
+        }
+    </style>
+</head>
+<body>
+
+    <h1>🏰 魔法高塔 (心機攔截正式版)</h1>
+
+    <!-- 1. 設定畫面 -->
+    <div id="setup-screen">
+        <div class="input-group">
+            <label for="player-count">選擇遊玩人數 (2 - 5 人)：</label>
+            <select id="player-count">
+                <option value="2">2 人 (1巫師 vs 1英雄)</option>
+                <option value="3">3 人 (1巫師 vs 2英雄)</option>
+                <option value="4" selected>4 人 (1巫師 vs 3英雄)</option>
+                <option value="5">5 人 (1巫師 vs 4英雄)</option>
+            </select>
+        </div>
+        <div class="input-group">
+            <label style="color: #64b5f6;">🧙 壞巫師玩家姓名：</label>
+            <input type="text" id="wizard-name" value="巫師拉賓">
+        </div>
+        <div id="hero-names-container">
+            <!-- 動態插入英雄姓名輸入框 -->
+        </div>
+        <button onclick="startGame()">🧙‍♂️ 開始魔法冒險！</button>
+    </div>
+
+    <!-- 2. 遊戲主畫面 -->
+    <div id="game-screen">
+        <div class="game-container">
+            <!-- 左側：地圖 -->
+            <div class="map-area">
+                <canvas id="gameCanvas" width="550" height="550"></canvas>
+            </div>
+            
+            <!-- 右側：控制台 -->
+            <div class="control-panel">
+                <div class="status-box" id="turn-indicator">遊戲初始化中...</div>
+                <div class="status-box" id="key-status" style="border-left-color: #4fc3f7;">🔑 鑰匙狀態：地底隱藏中</div>
+                
+                <div style="background: rgba(0,0,0,0.2); padding: 12px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05);">
+                    <span style="font-size: 14px; color:#aaa; font-weight: bold;">🎲 命運雙骰系統</span>
+                    <div class="dice-area">
+                        <div id="dice-symbol" class="dice dice-symbol red">?</div>
+                        <div id="dice-num" class="dice dice-num">?</div>
+                    </div>
+                    <button id="roll-btn" onclick="rollDice()">🎲 擲命運雙骰</button>
+                </div>
+
+                <div style="font-size: 14px; color:#aaa; font-weight: bold; margin-top: 5px;">📜 冒險即時戰報</div>
+                <div id="game-log"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 3. 互動遮罩彈窗 -->
+    <div id="game-modal" class="modal">
+        <div class="modal-content" id="modal-body"></div>
+    </div>
+
+    <div id="key-alert">🧲 喀嚓！吸到鑰匙了！🔑</div>
+
+<script>
+// --- Audio Web API 聲音引擎 ---
+const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+function playSound(type) {
+    if(audioCtx.state === 'suspended') audioCtx.resume();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    
+    if(type === 'click') {
+        osc.type = 'triangle'; osc.frequency.setValueAtTime(150, audioCtx.currentTime);
+        gain.gain.setValueAtTime(0.1, audioCtx.currentTime); gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.08);
+        osc.start(); osc.stop(audioCtx.currentTime + 0.08);
+    } else if(type === 'magnet') {
+        osc.type = 'sine'; osc.frequency.setValueAtTime(800, audioCtx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(1500, audioCtx.currentTime + 0.05);
+        gain.gain.setValueAtTime(0.3, audioCtx.currentTime); gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.1);
+        osc.start(); osc.stop(audioCtx.currentTime + 0.1);
+    } else if(type === 'dice') {
+        osc.type = 'square'; osc.frequency.setValueAtTime(Math.random()*300+100, audioCtx.currentTime);
+        gain.gain.setValueAtTime(0.05, audioCtx.currentTime); gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.15);
+        osc.start(); osc.stop(audioCtx.currentTime + 0.15);
+    } else if(type === 'fail') {
+        osc.type = 'sawtooth'; osc.frequency.setValueAtTime(200, audioCtx.currentTime);
+        osc.frequency.setValueAtTime(120, audioCtx.currentTime + 0.1);
+        gain.gain.setValueAtTime(0.2, audioCtx.currentTime); gain.gain.linearRampToValueAtTime(0.01, audioCtx.currentTime + 0.3);
+        osc.start(); osc.stop(audioCtx.currentTime + 0.3);
+    } else if(type === 'win') {
+        osc.type = 'sine'; osc.frequency.setValueAtTime(400, audioCtx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(1200, audioCtx.currentTime + 0.5);
+        gain.gain.setValueAtTime(0.3, audioCtx.currentTime); gain.gain.linearRampToValueAtTime(0.01, audioCtx.currentTime + 0.6);
+        osc.start(); osc.stop(audioCtx.currentTime + 0.6);
+    }
+}
+
+// --- 地圖資料結構 ---
+const NODES = {
+    'H0': {x: 80, y: 510, type:'hero_start'}, 'H1': {x: 150, y: 510, type:'hero_start'},
+    'H2': {x: 230, y: 510, type:'hero_start'}, 'H3': {x: 310, y: 510, type:'hero_start'},
+    'H4': {x: 390, y: 500, type:'hero_start'}, 'H5': {x: 450, y: 460, type:'hero_start'},
+    'H6': {x: 490, y: 410, type:'hero_start'}, 'H7': {x: 510, y: 340, type:'hero_start'},
+    'H8': {x: 510, y: 260, type:'hero_start'},
+    
+    'W0': {x: 480, y: 480, type:'wizard_start'}, 'W1': {x: 510, y: 440, type:'wizard_start'}, 'W2': {x: 440, y: 510, type:'wizard_start'},
+
+    'M1': {x: 100, y: 150, hole: true, id:1},  'M2': {x: 220, y: 90,  hole: true, id:2},
+    'M3': {x: 320, y: 70,  hole: true, id:3},  'M4': {x: 440, y: 110, hole: true, id:4},
+    'M5': {x: 150, y: 230, hole: true, id:5},  'M6': {x: 270, y: 170, hole: true, id:6},
+    'M7': {x: 370, y: 190, hole: true, id:7},  'M8': {x: 470, y: 210, hole: true, id:8},
+    'M9': {x: 90,  y: 350, hole: true, id:9},  'M10':{x: 210, y: 310, hole: true, id:10},
+    'M11':{x: 320, y: 280, hole: true, id:11}, 'M12':{x: 420, y: 340, hole: true, id:12},
+    'M13':{x: 120, y: 450, hole: true, id:13}, 'M14':{x: 230, y: 410, hole: true, id:14},
+    'M15':{x: 340, y: 420, hole: true, id:15}, 'M16':{x: 460, y: 430, hole: true, id:16},
+
+    'I1': {x: 160, y: 140}, 'I2': {x: 380, y: 120}, 'I3': {x: 110, y: 290}, 'I4': {x: 280, y: 240},
+    'I5': {x: 480, y: 290}, 'I6': {x: 170, y: 380}, 'I7': {x: 380, y: 360}, 'I8': {x: 280, y: 460},
+    
+    'TOWER': {x: 100, y: 80, type: 'tower'}
+};
+
+const ADJACENCY = {
+    'H0':['H1','M13'], 'H1':['H0','H2','I6'], 'H2':['H1','H3','M14'], 'H3':['H2','H4','I8'],
+    'H4':['H3','H5','M15'], 'H5':['H4','H6','M16'], 'H6':['H5','H7'], 'H7':['H6','H8','M12'], 'H8':['H7','I5'],
+    'W0':['W1','W2','M16'], 'W1':['W0'], 'W2':['W0'],
+    'M1':['TOWER','I1','M5'], 'M2':['TOWER','I1','M3','M6'], 'M3':['M2','I2','M4'], 'M4':['M3','I2','M8'],
+    'M5':['M1','I1','I3','M6'], 'M6':['M2','M5','I4'], 'M7':['I2','I4','M8','M11'], 'M8':['M4','M7','I5'],
+    'I1':['M1','M2','M5'], 'I2':['M3','M4','M7'], 
+    'I3':['M5','M9','M10'], 'M9':['I3','I6','M13'], 'M10':['I3','I4','I6','M11'], 'I4':['M6','M7','M10','M11'],
+    'M11':['M7','I4','M10','I7','M12'], 'M12':['M8','M11','I5','I7','H7'], 'I5':['M8','M12','H8'],
+    'M13':['M9','I6','H0'], 'I6':['M13','M10','M14','H1'], 'M14':['I6','I8','H2'], 
+    'I8':['M14','M15','H3'], 'M15':['I8','I7','M16','H4'], 'I7':['M11','M12','M15','M16'], 'M16':['M15','I7','H5','W0'],
+    'TOWER':['M1','M2']
+};
+
+for(let src in ADJACENCY) {
+    ADJACENCY[src].forEach(dest => {
+        if(!ADJACENCY[dest]) ADJACENCY[dest] = [];
+        if(!ADJACENCY[dest].includes(src)) ADJACENCY[dest].push(src);
+    });
+}
+
+// --- 遊戲核心變數 ---
+let players = []; 
+let currentHeroTurnIndex = 1; 
+let currentActivePiece = '';  
+let stepsLeft = 0;           
+let keyLocation = '';         
+let lockedHoles = [];         
+let keyHolder = null; // 'wizard'、'hero' 或 null
+let winningDoorIndex = 0;
+
+let isAnimating = false;
+let animationTimer = 0; 
+let piecePositions = {
+    wizard: { currentKey: 'W0', x: NODES['W0'].x, y: NODES['W0'].y },
+    hero: { currentKey: 'H2', x: NODES['H2'].x, y: NODES['H2'].y }
+};
+
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+function updatePlayerInputs() {
+    const count = parseInt(document.getElementById('player-count').value);
+    const container = document.getElementById('hero-names-container');
+    if(!container) return;
+    container.innerHTML = '';
+    for(let i = 1; i < count; i++) {
+        container.innerHTML += `
+            <div class="input-group player-name-input">
+                <label style="color: #ef5350;">🛡️ 英雄隊玩家 ${i} 姓名：</label>
+                <input type="text" id="hero-name-${i}" value="小路勇者 ${i}">
+            </div>`;
+    }
+}
+
+function log(msg) {
+    const box = document.getElementById('game-log');
+    box.innerHTML += `<div>${msg}</div>`;
+    box.scrollTop = box.scrollHeight;
+}
+
+function startGame() {
+    players = [];
+    const wName = document.getElementById('wizard-name').value || '巫師拉賓';
+    players.push({ name: wName, role: 'wizard' });
+    
+    const count = parseInt(document.getElementById('player-count').value);
+    for(let i = 1; i < count; i++) {
+        const hName = document.getElementById('hero-name-' + i).value || `英雄 ${i}`;
+        players.push({ name: hName, role: 'hero' });
+    }
+    
+    document.getElementById('setup-screen').style.display = 'none';
+    document.getElementById('game-screen').style.display = 'block';
+    
+    log(`🎮 遊戲開始！總共有 ${players.length} 位玩家一同同樂。`);
+    initRound(true);
+    gameLoop();
+}
+
+function initRound(isNewGame = false) {
+    if(isNewGame) {
+        lockedHoles = [];
+        piecePositions.wizard = { currentKey: 'W0', x: NODES['W0'].x, y: NODES['W0'].y };
+        piecePositions.hero = { currentKey: 'H2', x: NODES['H2'].x, y: NODES['H2'].y };
+    }
+    keyHolder = null;
+    document.getElementById('key-status').innerHTML = `🔑 鑰匙狀態：地底隱藏中`;
+    winningDoorIndex = Math.floor(Math.random() * 4);
+    
+    openWizardSecretHideModal();
+}
+
+function openWizardSecretHideModal() {
+    const modal = document.getElementById('game-modal');
+    const body = document.getElementById('modal-body');
+    modal.style.display = 'flex';
+    
+    let holesHtml = '';
+    for(let key in NODES) {
+        if(NODES[key].hole) {
+            const hId = NODES[key].id;
+            const isLocked = lockedHoles.includes(hId);
+            holesHtml += `<button onclick="wizardSelectKey('${key}')" ${isLocked?'disabled style="background:#444; color:#777;"':''} style="width:75px; margin:4px; display:inline-block;">${hId}號洞${isLocked?'✖':''}</button>`;
+        }
+    }
+    
+    body.innerHTML = `
+        <h2 style="color:var(--wizard-color); margin-top:0;">🧙‍♂️ 巫師秘密藏匿階段 🔑</h2>
+        <p>請【全體英雄隊玩家】自覺閉上眼睛，轉過去！</p>
+        <p>請巫師悄悄點擊一個祕洞藏入黃金鑰匙：</p>
+        <div style="max-width:360px; margin:0 auto;">${holesHtml}</div>
+    `;
+}
+
+function wizardSelectKey(nodeKey) {
+    keyLocation = nodeKey;
+    log(`🤫 壞巫師已經把鑰匙秘密藏好了。大家可以張開眼睛囉！`);
+    document.getElementById('game-modal').style.display = 'none';
+    currentHeroTurnIndex = 1; 
+    setNextTurnState();
+}
+
+function setNextTurnState() {
+    const indicator = document.getElementById('turn-indicator');
+    indicator.className = "status-box"; 
+    
+    if (players.length === 2) {
+        indicator.innerHTML = `⏳ 輪到 <b>${players[1].name}</b> 與巫師回合決策`;
+    } else {
+        if(currentHeroTurnIndex >= players.length) currentHeroTurnIndex = 1;
+        indicator.innerHTML = `⏳ 輪到 <b>${players[currentHeroTurnIndex].name}</b> 準備擲骰`;
+    }
+    
+    document.getElementById('roll-btn').disabled = false;
+    currentActivePiece = '';
+    stepsLeft = 0;
+}
+
+function rollDice() {
+    playSound('dice');
+    document.getElementById('roll-btn').disabled = true;
+    
+    const isWizardFirst = Math.random() < 0.5;
+    const symColor = isWizardFirst ? 'blue' : 'red';
+    const symText = isWizardFirst ? '🧙 巫師先' : '🛡️ 英雄先';
+    
+    const symDice = document.getElementById('dice-symbol');
+    symDice.className = `dice dice-symbol ${symColor}`;
+    symDice.innerText = symText;
+    
+    const wSteps = [2, 3, 3, 4, 4, 5][Math.floor(Math.random()*6)];
+    const hSteps = [1, 2, 2, 3, 3, 4][Math.floor(Math.random()*6)];
+    
+    const numDice = document.getElementById('dice-num');
+    numDice.innerHTML = `<span class="num-h">${hSteps}</span><span class="num-w">${wSteps}</span>🎲`;
+    
+    log(`🎲 雙骰結果：[${symText}] 巫師走 ${wSteps} 步 / 英雄走 ${hSteps} 步`);
+    
+    let actions = [];
+    if(isWizardFirst) {
+        actions.push({ piece: 'wizard', steps: wSteps });
+        actions.push({ piece: 'hero', steps: hSteps });
+    } else {
+        actions.push({ piece: 'hero', steps: hSteps });
+        actions.push({ piece: 'wizard', steps: wSteps });
+    }
+    
+    executeActionQueue(actions);
+}
+
+function executeActionQueue(actions) {
+    const indicator = document.getElementById('turn-indicator');
+    
+    if(actions.length === 0) {
+        indicator.className = "status-box"; 
+        currentHeroTurnIndex++;
+        setNextTurnState();
+        return;
+    }
+    
+    const currentAction = actions.shift();
+    currentActivePiece = currentAction.piece;
+    stepsLeft = currentAction.steps;
+    
+    if (currentActivePiece === 'wizard') {
+        indicator.className = "status-box wizard-turn";
+        indicator.innerHTML = `🧙‍♂️ <b>【請操作巫師】</b><br>請在左側點擊亮圈，操縱 <b>${players[0].name}</b> 移動 (剩餘 <b>${stepsLeft}</b> 步)`;
+        log(`<b style="color:var(--wizard-color); font-size:14px;">⚡ [回合切換] 🚨 現在輪到【壞巫師 ${players[0].name}】行動！</b>`);
+    } else {
+        indicator.className = "status-box hero-turn";
+        const hName = players[currentHeroTurnIndex].name;
+        indicator.innerHTML = `🛡️ <b>【請操作英雄】</b><br>請在左側點擊亮圈，操縱 <b>${hName}</b> 移動 (剩餘 <b>${stepsLeft}</b> 步)`;
+        log(`<b style="color:var(--hero-color); font-size:14px;">⚔️ [回合切換] 🚨 現在輪到【英雄隊 ${hName}】行動！</b>`);
+    }
+    
+    window.currentTurnBlock = {
+        actions: actions,
+        checkEnd: function() {
+            if(stepsLeft <= 0) {
+                executeActionQueue(this.actions);
+            }
+        }
+    };
+}
+
+function movePieceAlongPath(piece, targetNodeKey) {
+    if(isAnimating) return;
+    piecePositions[piece].currentKey = targetNodeKey;
+    stepsLeft--;
+    isAnimating = true;
+}
+
+canvas.addEventListener('pointerdown', function(e) {
+    if(isAnimating || !currentActivePiece || stepsLeft <= 0) return;
+    
+    const rect = canvas.getBoundingClientRect();
+    const clickX = e.clientX - rect.left;
+    const clickY = e.clientY - rect.top;
+    
+    const currentLocKey = piecePositions[currentActivePiece].currentKey;
+    const validNeighbors = ADJACENCY[currentLocKey] || [];
+    
+    for(let neighborKey of validNeighbors) {
+        const node = NODES[neighborKey];
+        const dist = Math.hypot(node.x - clickX, node.y - clickY);
+        
+        if(dist < 28) { 
+            movePieceAlongPath(currentActivePiece, neighborKey);
+            break;
+        }
+    }
+});
+
+function gameLoop() {
+    animationTimer += 0.15; 
+    updatePhysics();
+    render();
+    requestAnimationFrame(gameLoop);
+}
+
+function updatePhysics() {
+    for(let pKey in piecePositions) {
+        const p = piecePositions[pKey];
+        const targetNode = NODES[p.currentKey];
+        const dx = targetNode.x - p.x;
+        const dy = targetNode.y - p.y;
+        const dist = Math.hypot(dx, dy);
+        
+        if(dist > 1) {
+            p.x += dx * 0.2; 
+            p.y += dy * 0.2;
+        } else {
+            if(p.x !== targetNode.x || p.y !== targetNode.y) {
+                p.x = targetNode.x;
+                p.y = targetNode.y;
+                playSound('click'); 
+                
+                // 1. 先判定是否觸發磁鐵吸鑰匙
+                checkMagnetTrigger(pKey, p.currentKey);
+                
+                // 2. 核心功能：判定是否觸發相遇「正義攔截機制」
+                checkKeyIntercept();
+                
+                isAnimating = false;
+                
+                if(window.currentTurnBlock) {
+                    const indicator = document.getElementById('turn-indicator');
+                    if (currentActivePiece === 'wizard') {
+                        indicator.innerHTML = `🧙‍♂️ <b>【請操作巫師】</b><br>請點擊亮圈，操縱 <b>${players[0].name}</b> 移動 (剩餘 <b>${stepsLeft}</b> 步)`;
+                    } else {
+                        indicator.innerHTML = `🛡️ <b>【請操作英雄】</b><br>請點擊亮圈，操縱 <b>${players[currentHeroTurnIndex].name}</b> 移動 (剩餘 <b>${stepsLeft}</b> 步)`;
+                    }
+                    window.currentTurnBlock.checkEnd();
+                }
+            }
+        }
+    }
+}
+
+function checkMagnetTrigger(pieceId, nodeKey) {
+    if(!keyHolder && nodeKey === keyLocation) {
+        keyHolder = pieceId;
+        playSound('magnet');
+        
+        const alertBox = document.getElementById('key-alert');
+        alertBox.innerText = pieceId === 'wizard' ? "🧙‍♂️ 巫師吸到鑰匙了！🔑" : "🛡️ 勇者吸到鑰匙了！🔑";
+        alertBox.style.display = 'block';
+        setTimeout(() => alertBox.style.display = 'none', 2000);
+        
+        const finderName = pieceId === 'wizard' ? '壞巫師' : '英雄隊';
+        log(`🧲 【${finderName}】在 ${NODES[nodeKey].id || nodeKey} 號位置發現鑰匙！🔑`);
+        document.getElementById('key-status').innerHTML = `🔑 鑰匙狀態：已被 <b>${finderName}</b> 磁鐵吸附！`;
+        
+        if(NODES[nodeKey].hole) {
+            lockedHoles.push(NODES[nodeKey].id);
+        }
+    }
+    
+    if(nodeKey === 'TOWER' && keyHolder === pieceId) {
+        openTowerLockModal(pieceId);
+    }
+}
+
+// 核心心機規則：正義攔截（搶奪鑰匙邏輯）
+function checkKeyIntercept() {
+    if (!keyHolder) return; // 地下沒人拿到鑰匙，無法攔截
+
+    const wKey = piecePositions.wizard.currentKey;
+    const hKey = piecePositions.hero.currentKey;
+
+    // 當兩者待在同一個圓圈格子時觸發相撞
+    if (wKey === hKey) {
+        if (keyHolder === 'wizard') {
+            // 勇者成功搶奪巫師
+            keyHolder = 'hero';
+            playSound('magnet');
+            log(`⚔️ <b>【正義制裁】勇者在路上成功的拦截了巫師，硬生生把黃金鑰匙搶了過來！</b> 🔑`);
+            document.getElementById('key-status').innerHTML = `🔑 鑰匙狀態：已被 <b>英雄隊</b> 攔截奪取！`;
+            triggerAlertBox("⚔️ 勇者攔路搶劫成功！🔑");
+        } else if (keyHolder === 'hero') {
+            // 巫師反搶勇者
+            keyHolder = 'wizard';
+            playSound('magnet');
+            log(`🔮 <b>【黑魔法突襲】壞巫師使出巫術迎面擊倒勇者，把黃金鑰匙重新奪回！</b> 🔑`);
+            document.getElementById('key-status').innerHTML = `🔑 鑰匙狀態：已被 <b>壞巫師</b> 搶奪回去！`;
+            triggerAlertBox("🔮 巫師黑魔法搶回鑰匙！🔑");
+        }
+    }
+}
+
+function triggerAlertBox(text) {
+    const alertBox = document.getElementById('key-alert');
+    alertBox.innerText = text;
+    alertBox.style.display = 'block';
+    setTimeout(() => alertBox.style.display = 'none', 2000);
+}
+
+function openTowerLockModal(pieceId) {
+    const modal = document.getElementById('game-modal');
+    const body = document.getElementById('modal-body');
+    modal.style.display = 'flex';
+    
+    body.innerHTML = `
+        <h2 style="color:var(--accent); margin-top:0;">🏰 抵達高塔！命運解鎖 🔑</h2>
+        <p>請點擊其中一個鑰匙孔插入試開：</p>
+        <div style="margin: 20px 0;">
+            <button onclick="tryUnlockDoor(0, '${pieceId}')" style="width:65px; height:65px; margin:5px; background:#4e342e; color:white; font-weight:bold;">孔 1</button>
+            <button onclick="tryUnlockDoor(1, '${pieceId}')" style="width:65px; height:65px; margin:5px; background:#4e342e; color:white; font-weight:bold;">孔 2</button>
+            <button onclick="tryUnlockDoor(2, '${pieceId}')" style="width:65px; height:65px; margin:5px; background:#4e342e; color:white; font-weight:bold;">孔 3</button>
+            <button onclick="tryUnlockDoor(3, '${pieceId}')" style="width:65px; height:65px; margin:5px; background:#4e342e; color:white; font-weight:bold;">孔 4</button>
+        </div>
+    `;
+}
+
+function tryUnlockDoor(doorIdx, pieceId) {
+    if(doorIdx === winningDoorIndex) {
+        playSound('win');
+        const winnerName = pieceId === 'wizard' ? '【壞巫師】獲勝！公主被永遠關起來了！' : '【英雄隊】獲勝！成功救出公主！';
+        document.getElementById('modal-body').innerHTML = `
+            <h1 style="color:#66bb6a; font-size:42px; margin:0;">💥 啵！！！ 💥</h1>
+            <h2 style="color:#fff;">👑 公主彈飛出來了！ 👑</h2>
+            <p style="font-size:18px; color:var(--accent); font-weight:bold;">🎉 ${winnerName}</p>
+            <button onclick="location.reload()" style="background:#2e7d32; width:150px;">再玩一局</button>
+        `;
+    } else {
+        playSound('fail');
+        log(`💨 鑰匙插入 孔 ${doorIdx+1} ...沒有動靜。看來不是這個孔。`);
+        document.getElementById('modal-body').innerHTML = `
+            <h3 style="color:#ef5350; margin-top:0;">💨 什麼事都沒有發生...</h3>
+            <p>這個孔是錯誤的！巫師必須把鑰匙重新藏到其他剩餘的密洞中。</p>
+            <button onclick="triggerResetRound()" style="background:#c62828; width:150px;">重新藏鑰匙</button>
+        `;
+    }
+}
+
+function triggerResetRound() {
+    document.getElementById('game-modal').style.display = 'none';
+    initRound(false);
+}
+
+function render() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    
+    // 1. 繪製連線路徑
+    ctx.strokeStyle = '#6a1b9a';
+    ctx.lineWidth = 4;
+    for(let src in ADJACENCY) {
+        const fromNode = NODES[src];
+        ADJACENCY[src].forEach(destKey => {
+            const toNode = NODES[destKey];
+            ctx.beginPath();
+            ctx.moveTo(fromNode.x, fromNode.y);
+            ctx.lineTo(toNode.x, toNode.y);
+            ctx.stroke();
+        });
+    }
+    
+    // 2. 繪製地圖圓圈格點
+    for(let key in NODES) {
+        const node = NODES[key];
+        
+        if(node.type === 'tower') {
+            ctx.fillStyle = '#0288d1';
+            ctx.beginPath(); ctx.arc(node.x, node.y, 30, 0, Math.PI*2); ctx.fill();
+            ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.stroke();
+            ctx.fillStyle = '#fff'; ctx.font = 'bold 13px sans-serif';
+            ctx.fillText('🏰高塔', node.x - 20, node.y + 5);
+            continue;
+        }
+        
+        if(node.hole) {
+            const hId = node.id;
+            ctx.fillStyle = lockedHoles.includes(hId) ? '#78909c' : '#2e7d32';
+        } else if(node.type === 'hero_start') {
+            ctx.fillStyle = '#b71c1c';
+        } else if(node.type === 'wizard_start') {
+            ctx.fillStyle = '#0d47a1';
+        } else {
+            ctx.fillStyle = '#455a64';
+        }
+        
+        ctx.beginPath(); ctx.arc(node.x, node.y, 16, 0, Math.PI*2); ctx.fill();
+        ctx.strokeStyle = '#cfd8dc'; ctx.lineWidth = 2; ctx.stroke();
+        
+        // 大幅加粗加大圓圈數字，加上黑色立體描邊，極高對比度
+        if(node.hole) {
+            ctx.save();
+            ctx.font = 'bold 16px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.strokeStyle = '#000000';
+            ctx.lineWidth = 3.5;
+            ctx.strokeText(node.id, node.x, node.y);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillText(node.id, node.x, node.y);
+            ctx.restore();
+        }
+    }
+    
+    // 3. 提示選取範圍圈
+    if(!isAnimating && currentActivePiece && stepsLeft > 0) {
+        const curKey = piecePositions[currentActivePiece].currentKey;
+        const validNeighbors = ADJACENCY[curKey] || [];
+        
+        validNeighbors.forEach(nKey => {
+            const node = NODES[nKey];
+            ctx.strokeStyle = currentActivePiece === 'wizard' ? '#64b5f6' : '#ff7675'; 
+            ctx.lineWidth = 5;
+            ctx.beginPath(); ctx.arc(node.x, node.y, 22, 0, Math.PI*2); ctx.stroke();
+        });
+    }
+
+    let wizYOffset = 0;
+    let heroYOffset = 0;
+    if(!isAnimating && stepsLeft > 0) {
+        if(currentActivePiece === 'wizard') wizYOffset = Math.sin(animationTimer) * 5;
+        if(currentActivePiece === 'hero') heroYOffset = Math.sin(animationTimer) * 5;
+    }
+
+    // 4. 🧙‍♂️ 壞巫師卡通形象
+    const wPos = piecePositions.wizard;
+    const wx = wPos.x;
+    const wy = wPos.y + wizYOffset;
+
+    ctx.save();
+    ctx.shadowBlur = 10;
+    ctx.shadowColor = '#1e88e5';
+    ctx.fillStyle = 'rgba(30, 136, 229, 0.3)';
+    ctx.beginPath(); ctx.arc(wx, wy + 8, 20, 0, Math.PI*2); ctx.fill();
+    
+    ctx.fillStyle = '#0d47a1';
+    ctx.beginPath();
+    ctx.moveTo(wx - 14, wy + 16);
+    ctx.lineTo(wx + 14, wy + 16);
+    ctx.lineTo(wx + 8, wy);
+    ctx.lineTo(wx - 8, wy);
+    ctx.closePath(); ctx.fill();
+
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.moveTo(wx - 8, wy - 2);
+    ctx.lineTo(wx + 8, wy - 2);
+    ctx.lineTo(wx, wy + 12);
+    ctx.closePath(); ctx.fill();
+
+    ctx.fillStyle = '#ffcc80';
+    ctx.beginPath(); ctx.arc(wx, wy - 4, 8, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#000'; 
+    ctx.beginPath(); ctx.arc(wx - 3, wy - 5, 1.5, 0, Math.PI*2); ctx.arc(wx + 3, wy - 5, 1.5, 0, Math.PI*2); ctx.fill();
+
+    ctx.fillStyle = '#1e88e5';
+    ctx.beginPath();
+    ctx.moveTo(wx - 15, wy - 8);
+    ctx.lineTo(wx + 15, wy - 8);
+    ctx.lineTo(wx, wy - 26);
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#ffd54f'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(wx - 15, wy - 8); ctx.lineTo(wx + 15, wy - 8); ctx.stroke();
+
+    ctx.strokeStyle = '#8d6e63'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(wx + 10, wy + 14); ctx.lineTo(wx + 14, wy - 10); ctx.stroke();
+    ctx.fillStyle = '#ffd54f'; 
+    ctx.beginPath(); ctx.arc(wx + 15, wy - 12, 4, 0, Math.PI*2); ctx.fill();
+    ctx.restore();
+
+    if(keyHolder === 'wizard') drawCarriedKey(wx, wy);
+
+
+    // 5. 🛡️ 正義勇者卡通形象（已修正：改為收攏在身後的帥氣皇家小披風）
+    const hPos = piecePositions.hero;
+    const hx = hPos.x;
+    const hy = hPos.y + heroYOffset;
+
+    ctx.save();
+    ctx.shadowBlur = 10;
+    ctx.shadowColor = '#e53935';
+    ctx.fillStyle = 'rgba(229, 57, 53, 0.3)';
+    ctx.beginPath(); ctx.arc(hx, hy + 8, 20, 0, Math.PI*2); ctx.fill();
+
+    // 重新繪製短版皇家披風：左右垂在肩膀後方，不會垂直無限拉長
+    ctx.fillStyle = '#b71c1c';
+    ctx.beginPath();
+    ctx.moveTo(hx - 12, hy + 4);
+    ctx.lineTo(hx - 15, hy + 18);
+    ctx.lineTo(hx + 15, hy + 18);
+    ctx.lineTo(hx + 12, hy + 4);
+    ctx.closePath(); ctx.fill();
+
+    // 盔甲身體
+    ctx.fillStyle = '#78909c';
+    ctx.beginPath();
+    ctx.moveTo(hx - 10, hy + 16);
+    ctx.lineTo(hx + 10, hy + 16);
+    ctx.lineTo(hx + 8, hy + 2);
+    ctx.lineTo(hx - 10, hy + 2);
+    ctx.closePath(); ctx.fill();
+    
+    // 金色十字胸章
+    ctx.strokeStyle = '#ffd54f'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(hx, hy + 4); ctx.lineTo(hx, hy + 12); ctx.moveTo(hx - 4, hy + 8); ctx.lineTo(hx + 4, hy + 8); ctx.stroke();
+
+    // 銀色騎士頭盔
+    ctx.fillStyle = '#b0bec5';
+    ctx.beginPath(); ctx.arc(hx, hy - 4, 9, 0, Math.PI*2); ctx.fill();
+    ctx.strokeStyle = '#37474f'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(hx - 6, hy - 4); ctx.lineTo(hx + 6, hy - 4); ctx.moveTo(hx, hy - 4); ctx.lineTo(hx, hy + 2); ctx.stroke();
+    
+    // 頭盔紅纓
+    ctx.fillStyle = '#e53935';
+    ctx.beginPath(); ctx.moveTo(hx, hy - 13); ctx.lineTo(hx - 6, hy - 18); ctx.lineTo(hx, hy - 16); ctx.closePath(); ctx.fill();
+
+    // 正義長劍
+    ctx.strokeStyle = '#cfd8dc'; ctx.lineWidth = 3; 
+    ctx.beginPath(); ctx.moveTo(hx - 12, hy + 14); ctx.lineTo(hx - 16, hy - 6); ctx.stroke();
+    ctx.strokeStyle = '#ffd54f'; ctx.lineWidth = 2; 
+    ctx.beginPath(); ctx.moveTo(hx - 9, hy + 10); ctx.lineTo(hx - 15, hy + 8); ctx.stroke();
+    ctx.restore();
+
+    if(keyHolder === 'hero') drawCarriedKey(hx, hy);
+}
+
+function drawCarriedKey(x, y) {
+    ctx.save();
+    ctx.shadowBlur = 5;
+    ctx.shadowColor = '#ffb300';
+    ctx.fillStyle = '#ffd54f'; ctx.strokeStyle = '#ffb300'; ctx.lineWidth = 1.5;
+    ctx.fillRect(x - 4, y + 16, 8, 14);
+    ctx.beginPath(); ctx.arc(x, y + 28, 6, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+    ctx.restore();
+}
+
+window.onload = function() {
+    document.getElementById('player-count').addEventListener('change', updatePlayerInputs);
+    updatePlayerInputs();
+};
+</script>
+</body>
+</html>

@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>King Up! 封王自訂豪華版</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f5f6fa;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        h1 { color: #2c3e50; margin-bottom: 5px; }
+        
+        #setup-container {
+            background: white;
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            text-align: center;
+            max-width: 500px;
+            width: 100%;
+            margin-bottom: 20px;
+        }
+        .setup-group { margin: 15px 0; }
+        .name-input {
+            padding: 8px;
+            margin: 5px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            width: 80%;
+        }
+
+        #game-container {
+            display: flex;
+            gap: 25px;
+            max-width: 1100px;
+            width: 100%;
+        }
+        #castle {
+            flex: 2;
+            background: #2c3e50;
+            border: 6px solid #1a252f;
+            border-radius: 12px;
+            padding: 15px;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.15);
+        }
+        .floor {
+            border-bottom: 3px dashed #34495e;
+            padding: 15px 10px;
+            min-height: 70px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            background: #ecf0f1;
+            margin-bottom: 8px;
+            border-radius: 6px;
+        }
+        .floor-label {
+            font-weight: bold;
+            width: 100px;
+            color: #2c3e50;
+            font-size: 16px;
+        }
+        #floor-5 { background: #f1c40f; border: 2px solid #f39c12; } 
+        #floor-5 .floor-label { color: #d35400; }
+
+        .slots {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            width: 100%;
+        }
+
+        /* 角色卡片設計 */
+        .character {
+            padding: 10px 15px;
+            border-radius: 8px;
+            cursor: pointer;
+            user-select: none;
+            font-weight: bold;
+            font-size: 15px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            box-shadow: 0 3px 6px rgba(0,0,0,0.16);
+            transition: all 0.2s ease;
+            color: #fff;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.6);
+        }
+        .character:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 6px 12px rgba(0,0,0,0.25);
+        }
+
+        #sidebar {
+            flex: 1;
+            background: #fff;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            height: fit-content;
+        }
+        .btn {
+            background: #3498db;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: bold;
+            transition: 0.2s;
+        }
+        .btn:hover { background: #2980b9; }
+        .hidden { display: none !important; }
+        
+        #vote-panel {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: white;
+            padding: 35px;
+            border-radius: 15px;
+            box-shadow: 0 0 30px rgba(0,0,0,0.4);
+            text-align: center;
+            z-index: 100;
+            width: 400px;
+        }
+        .vote-btn {
+            font-size: 18px;
+            padding: 12px 35px;
+            margin: 10px;
+            cursor: pointer;
+            border: none;
+            border-radius: 6px;
+            font-weight: bold;
+        }
+        .vote-yes { background: #2ecc71; color: white; }
+        .vote-no { background: #e74c3c; color: white; }
+        .vote-btn:disabled { background: #95a5a6; cursor: not-allowed; }
+    </style>
+</head>
+<body>
+
+    <h1>👑 King Up! 封王自訂豪華版</h1>
+    
+    <!-- 1. 遊戲設定畫面 -->
+    <div id="setup-container">
+        <h3>遊戲初始設定</h3>
+        <div class="setup-group">
+            <label for="player-count"><b>選擇遊玩人數：</b></label>
+            <select id="player-count" onchange="generateNameInputs()" style="padding: 5px; font-size: 16px;">
+                <option value="3">3 人局</option>
+                <option value="4">4 人局</option>
+                <option value="5" selected>5 人局</option>
+                <option value="6">6 人局</option>
+            </select>
+        </div>
+        <div id="dynamic-name-inputs"></div>
+        <button class="btn" style="background: #2ecc71; margin-top: 15px;" onclick="initGame()">確定並開始遊戲</button>
+    </div>
+
+    <!-- 遊戲狀態提示 -->
+    <div id="status-bar" class="hidden" style="margin-bottom: 20px; font-size: 20px; font-weight: bold; color: #2c3e50; background: #dff9fb; padding: 10px 20px; border-radius: 8px;">
+        準備中...
+    </div>
+
+    <!-- 2. 主遊戲畫面 -->
+    <div id="game-container" class="hidden">
+        <div id="castle">
+            <div class="floor" id="floor-5"><span class="floor-label">👑 5樓王座</span><div class="slots"></div></div>
+            <div class="floor" id="floor-4"><span class="floor-label">🏰 4 樓</span><div class="slots"></div></div>
+            <div class="floor" id="floor-3"><span class="floor-label">🧱 3 樓</span><div class="slots"></div></div>
+            <div class="floor" id="floor-2"><span class="floor-label">🧱 2 樓</span><div class="slots"></div></div>
+            <div class="floor" id="floor-1"><span class="floor-label">🧱 1 樓</span><div class="slots"></div></div>
+            <div class="floor" id="floor-0"><span class="floor-label">🪵 0 樓地面</span><div class="slots"></div></div>
+        </div>
+
+        <div id="sidebar">
+            <div id="player-panel">
+                <h3>當前玩家: <span id="current-player-name" style="color: #e74c3c;">-</span></h3>
+                <button class="btn" style="background:#27ae60;" onclick="toggleMission()">👁️ 查看/隱藏 我的秘密任務</button>
+                <p id="mission-content" class="hidden" style="background: #f1f2f6; padding: 12px; border-left: 5px solid #3498db; font-size: 16px; border-radius: 4px;"></p>
+                
+                <hr style="border: 1px solid #eee; margin: 20px 0;">
+                <h4>📜 全員反對票狀態：</h4>
+                <ul id="no-tickets-list" style="padding-left: 20px; line-height: 1.8;"></ul>
+            </div>
+            <button class="btn" style="background:#95a5a6; margin-top: 20px; font-size: 14px;" onclick="location.reload()">重新設定遊戲</button>
+        </div>
+    </div>
+
+    <!-- 3. 投票彈窗 -->
+    <div id="vote-panel" class="hidden">
+        <h3 id="vote-title" style="color: #2c3e50; margin-top: 0;">封王投票！</h3>
+        <p id="voter-turn" style="font-size: 16px; font-weight: bold; color: #7f8c8d;"></p>
+        <button class="vote-btn vote-yes" onclick="submitVote(true)">👍 贊成 (Yes)</button>
+        <button class="vote-btn vote-no" id="no-vote-btn" onclick="submitVote(false)">👎 反對 (No)</button>
+    </div>
+
+    <script>
+        // 13個角色的完整定義 (包含名字、Emoji、專屬顏色)
+        const characterData = [
+            { id: "chef", name: "廚師", icon: "👨‍🍳", color: "#e67e22" },
+            { id: "knight", name: "騎士", icon: "⚔️", color: "#2980b9" },
+            { id: "shoemaker", name: "鞋匠", icon: "👞", color: "#8e44ad" },
+            { id: "duke", name: "公爵", icon: "👑", color: "#2c3e50" },
+            { id: "witch", name: "女巫", icon: "🧙‍♀️", color: "#9b59b6" },
+            { id: "bard", name: "吟遊詩人", icon: "🪕", color: "#1abc9c" },
+            { id: "farmer", name: "農夫", icon: "👨‍🌾", color: "#27ae60" },
+            { id: "princess", name: "公主", icon: "👸", color: "#e84393" },
+            { id: "wizard", name: "國師", icon: "🔮", color: "#6c5ce7" },
+            { id: "blacksmith", name: "鐵匠", icon: "🔨", color: "#7f8c8d" },
+            { id: "hunter", name: "獵人", icon: "🏹", color: "#16a085" },
+            { id: "gardener", name: "園丁", icon: "👨‍🌾", color: "#10ac84" },
+            { id: "tailor", name: "裁縫", icon: "✂️", color: "#d63031" }
+        ];
+        
+        let players = [];
+        let totalPlayers = 5;
+        let currentPlayerIdx = 0;
+        let gameState = "setup"; 
+        let candidateOnVote = null;
+        let currentVoterIdx = 0;
+        let currentVoteResults = [];
+
+        // 自動生成玩家姓名輸入框
+        function generateNameInputs() {
+            const count = parseInt(document.getElementById('player-count').value);
+            const container = document.getElementById('dynamic-name-inputs');
+            container.innerHTML = "<h4>輸入玩家名稱：</h4>";
+            for (let i = 1; i <= count; i++) {
+                container.innerHTML += `<input type="text" class="name-input" id="p-name-${i}" value="玩家 ${i}"><br>`;
+            }
+        }
+        
+        // 初始載入
+        generateNameInputs();
+
+        function initGame() {
+            totalPlayers = parseInt(document.getElementById('player-count').value);
+            players = [];
+            
+            // 依人數設定初始反對票數量 (3人:4張, 4人:3張, 5-6人:2張)
+            let initialTickets = 2;
+            if (totalPlayers === 3) initialTickets = 4;
+            if (totalPlayers === 4) initialTickets = 3;
+
+            // 1. 建立玩家資料
+            for(let i=1; i<=totalPlayers; i++) {
+                let nameInput = document.getElementById(`p-name-${i}`).value.trim();
+                let pName = nameInput || `玩家 ${i}`;
+                
+                // 隨機分派 4 個秘密目標角色
+                let shuffled = [...characterData].sort(() => 0.5 - Math.random());
+                players.push({
+                    name: pName,
+                    mission: shuffled.slice(0, 4), 
+                    noTickets: initialTickets
+                });
+            }
+
+            // 2. 隱藏設定區，顯示遊戲區
+            document.getElementById('setup-container').classList.add('hidden');
+            document.getElementById('status-bar').classList.remove('hidden');
+            document.getElementById('game-container').classList.remove('hidden');
+
+            // 3. 清空城堡並生成附帶色彩與圖像的角色
+            for(let i=0; i<=5; i++) {
+                document.querySelector(`#floor-${i} .slots`).innerHTML = "";
+            }
+            
+            characterData.forEach(char => {
+                let charEl = document.createElement('div');
+                charEl.className = 'character';
+                charEl.style.backgroundColor = char.color;
+                charEl.innerHTML = `<span>${char.icon}</span> <span>${char.name}</span>`;
+                charEl.onclick = () => moveCharacter(char, charEl);
+                document.querySelector('#floor-0 .slots').appendChild(charEl);
+            });
+
+            currentPlayerIdx = 0;
+            gameState = "play";
+            updateUI();
+        }
+
+        function updateUI() {
+            if (gameState === "play") {
+                document.getElementById('status-bar').innerText = `👉 輪到 【${players[currentPlayerIdx].name}】 的回合，請選擇一個角色往上推一層。`;
+                document.getElementById('current-player-name').innerText = players[currentPlayerIdx].name;
+                
+                // 更新秘密任務
+                let missionText = players[currentPlayerIdx].mission.map(c => `${c.icon} ${c.name}`).join("、 ");
+                document.getElementById('mission-content').innerHTML = `<b>你的秘密支持對象：</b><br>${missionText}`;
+                document.getElementById('mission-content').classList.add('hidden'); 
+                
+                // 更新反對票清單
+                let ticketList = document.getElementById('no-tickets-list');
+                ticketList.innerHTML = "";
+                players.forEach(p => {
+                    let ticketIcons = "❌".repeat(p.noTickets) || "🚫 無";
+                    ticketList.innerHTML += `<li><b>${p.name}</b>: ${ticketIcons} (${p.noTickets}張)</li>`;
+                });
+            }
+        }
+
+        function toggleMission() {
+            document.getElementById('mission-content').classList.toggle('hidden');
+        }
+
+        function moveCharacter(char, element) {
+            if (gameState !== "play") return;
+
+            let currentFloorEl = element.parentElement.parentElement;
+            let currentFloor = parseInt(currentFloorEl.id.split('-')[1]);
+
+            if (currentFloor >= 5) return; 
+
+            let nextFloor = currentFloor + 1;
+            let nextFloorSlots = document.querySelector(`#floor-${nextFloor} .slots`);
+
+            // 規則檢查
+            if (nextFloor === 5 && nextFloorSlots.children.length >= 1) {
+                alert("王座只能容納一位候選人！");
+                return;
+            } else if (nextFloor < 5 && nextFloorSlots.children.length >= 4) {
+                alert("該樓層位置已滿（上限4人）！");
+                return;
+            }
+
+            nextFloorSlots.appendChild(element);
+
+            // 判斷是否封王
+            if (nextFloor === 5) {
+                startVoting(char, element);
+            } else {
+                currentPlayerIdx = (currentPlayerIdx + 1) % totalPlayers;
+                updateUI();
+            }
+        }
+
+        // --- 投票系統 ---
+        function startVoting(char, element) {
+            gameState = "voting";
+            candidateOnVote = { data: char, el: element };
+            currentVoterIdx = 0;
+            currentVoteResults = [];
+            
+            document.getElementById('vote-panel').classList.remove('hidden');
+            document.getElementById('vote-title').innerHTML = `👑 全體注意！<br><span style="color:${char.color}">${char.icon} 【${char.name}】</span> 準備登基！`;
+            showNextVoter();
+        }
+
+        function showNextVoter() {
+            let voter = players[currentVoterIdx];
+            document.getElementById('voter-turn').innerHTML = `請 <b>【${voter.name}】</b> 進行秘密投票<br><span style="font-size:12px;color:#95a5a6;">(請其他人自覺閉眼或轉頭看遠方)</span>`;
+            
+            let noBtn = document.getElementById('no-vote-btn');
+            if (voter.noTickets <= 0) {
+                noBtn.disabled = true;
+                noBtn.innerText = "❌ 票已用盡";
+            } else {
+                noBtn.disabled = false;
+                noBtn.innerText = `👎 反對 (剩 ${voter.noTickets} 張)`;
+            }
+        }
+
+        function submitVote(isYes) {
+            let voter = players[currentVoterIdx];
+            if (!isYes) voter.noTickets--; 
+            
+            currentVoteResults.push(isYes);
+            currentVoterIdx++;
+            
+            if (currentVoterIdx < totalPlayers) {
+                showNextVoter();
+            } else {
+                endVoting();
+            }
+        }
+
+        function endVoting() {
+            document.getElementById('vote-panel').classList.add('hidden');
+            let hasNo = currentVoteResults.includes(false);
+            
+            if (hasNo) {
+                alert(`💥 砰！有人投下反對票！\n【${candidateOnVote.data.icon} ${candidateOnVote.data.name}】在王座前遭到暗殺，移出城堡！`);
+                candidateOnVote.el.remove(); 
+                gameState = "play";
+                currentPlayerIdx = (currentPlayerIdx + 1) % totalPlayers;
+                updateUI();
+            } else {
+                // 封王成功！
+                gameState = "end";
+                document.getElementById('status-bar').style.background = "#ffeaa7";
+                document.getElementById('status-bar').innerHTML = `🎉 萬歲！【${candidateOnVote.data.icon} ${candidateOnVote.data.name}】成功登基為王！遊戲結束！`;
+                
+                // 計算總分
+                let scoreHtml = "🏆 【最終積分結算清單】 🏆\n=========================\n";
+                let winnerName = "";
+                let maxScore = -1;
+
+                players.forEach(p => {
+                    let score = calculateScore(p);
+                    let missionList = p.mission.map(m => m.name).join(', ');
+                    scoreHtml += `${p.name}： ${score} 分 (目標: ${missionList})\n`;
+                    
+                    if(score > maxScore) {
+                        maxScore = score;
+                        winnerName = p.name;
+                    }
+                });
+                
+                scoreHtml += `=========================\n👑 本局勝出者：【 ${winnerName} 】！`;
+                alert(scoreHtml);
+            }
+        }
+
+        function calculateScore(player) {
+            let total = 0;
+            player.mission.forEach(char => {
+                let charEls = document.getElementsByClassName('character');
+                for (let el of charEls) {
+                    if (el.innerText.includes(char.name)) {
+                        let floor = parseInt(el.parentElement.parentElement.id.split('-')[1]);
+                        if (floor === 5) total += 10; 
+                        else if (floor === 4) total += 5;
+                        else if (floor === 3) total += 4;
+                        else if (floor === 2) total += 3;
+                        else if (floor === 1) total += 2;
+                    }
+                }
+            });
+            return total;
+        }
+    </script>
+</body>
+</html>

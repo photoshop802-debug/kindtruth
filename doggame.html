@@ -1,0 +1,990 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>惡犬來襲！GaoGao 骨頭爭奪戰 v2.5</title>
+    <style>
+        :root {
+            --primary: #d90429;
+            --primary-dark: #ef233c;
+            --background: #f8f9fa;
+            --dark: #2b2d42;
+            --gold: #ffd700;
+        }
+        * { box-sizing: border-box; }
+        body {
+            font-family: system-ui, -apple-system, sans-serif;
+            background-color: var(--background);
+            margin: 0;
+            padding: 15px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            color: var(--dark);
+            min-height: 100vh;
+            overflow-x: hidden;
+            user-select: none;
+        }
+
+        h1 {
+            margin: 5px 0;
+            color: var(--primary);
+            text-align: center;
+            font-size: 32px;
+            text-shadow: 1px 1px 0px white, 3px 3px 0px rgba(0,0,0,0.1);
+        }
+
+        /* 初始設定畫面 */
+        .panel {
+            background: white;
+            padding: 25px;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            max-width: 500px;
+            width: 100%;
+            text-align: center;
+            margin-top: 50px;
+        }
+        .setup-group { margin: 15px 0; text-align: left; }
+        label { font-weight: bold; display: block; margin-bottom: 8px; }
+        input, select, button {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #ddd;
+            border-radius: 10px;
+            font-size: 16px;
+            outline: none;
+        }
+        button {
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s;
+            box-shadow: 0 4px 10px rgba(217, 4, 41, 0.3);
+        }
+        button:hover { background-color: var(--primary-dark); transform: translateY(-2px); }
+        #player-names-container { max-height: 250px; overflow-y: auto; padding-right: 5px; }
+
+        /* 遊戲核心格線佈局 */
+        #game-layout {
+            display: none;
+            grid-template-columns: 280px 1fr;
+            gap: 20px;
+            width: 100%;
+            max-width: 1200px;
+            margin-top: 10px;
+        }
+
+        /* 左側操作資訊欄 */
+        #left-sidebar {
+            background: white;
+            border-radius: 20px;
+            padding: 20px;
+            box-shadow: 0 6px 20px rgba(0,0,0,0.05);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
+            height: 480px;
+        }
+        .info-card {
+            width: 100%;
+            background: #f1f5f9;
+            border-radius: 12px;
+            padding: 12px;
+            text-align: center;
+            margin-bottom: 10px;
+        }
+        .info-card h4 { margin: 0 0 5px 0; font-size: 14px; color: #64748b; }
+        .info-card p { margin: 0; font-size: 18px; font-weight: bold; }
+
+        /* 抽牌大卡片 */
+        #card-deck {
+            width: 100%;
+            height: 220px;
+            perspective: 1000px;
+            cursor: pointer;
+        }
+        .card-inner {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            text-align: center;
+            transition: transform 0.4s;
+            transform-style: preserve-3d;
+        }
+        .card-inner.flipped { transform: rotateY(180deg); }
+        .card-face {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            border-radius: 15px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            box-shadow: 0 6px 15px rgba(0,0,0,0.1);
+        }
+        .card-front {
+            background: linear-gradient(135deg, #ff758c 0%, #ff7eb3 100%);
+            border: 5px solid white;
+            color: white;
+            font-weight: bold;
+        }
+        .card-back {
+            background: white;
+            border: 5px solid var(--primary);
+            color: var(--dark);
+            transform: rotateY(180deg);
+        }
+        .card-back .target-count { font-size: 40px; color: var(--primary); font-weight: bold; margin-top: 5px; }
+
+        /* 右側惡犬舞台區域 */
+        #stage-panel {
+            background: #fff3e0; 
+            border-radius: 20px;
+            box-shadow: 0 6px 20px rgba(0,0,0,0.05);
+            position: relative;
+            height: 480px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            overflow: hidden;
+            border: 6px solid #e0a96d; 
+        }
+
+        /* 物理打呼文字特效 */
+        #snore-bubble {
+            position: absolute;
+            top: 35px;
+            right: 110px;
+            background: white;
+            border-radius: 20px;
+            padding: 5px 15px;
+            font-weight: bold;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+            animation: floatSnore 2.5s infinite ease-in-out;
+            pointer-events: none;
+            z-index: 15;
+            color: #3a86ff;
+        }
+        @keyframes floatSnore {
+            0%, 100% { transform: translate(0, 0) scale(1); opacity: 0.3; }
+            50% { transform: translate(15px, -15px) scale(1.2); opacity: 1; }
+        }
+
+        /* SVG惡犬 - 頭部比例放大 */
+        #dog-canvas {
+            width: 440px; 
+            height: 300px;
+            margin-top: 0px;
+            z-index: 10;
+        }
+        .dog-breathing {
+            animation: breatheNormal 2.2s infinite ease-in-out;
+            transform-origin: 160px 140px;
+        }
+        .dog-agitated {
+            animation: breatheHeavily 0.6s infinite ease-in-out !important;
+            transform-origin: 160px 140px;
+        }
+        @keyframes breatheNormal {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.03) translateY(-1px); }
+        }
+        @keyframes breatheHeavily {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.07) translateY(-2px); }
+        }
+
+        .dog-twitch { animation: twitch 0.12s 2 ease-in-out; }
+        @keyframes twitch {
+            0%, 100% { transform: rotate(12deg); }
+            50% { transform: rotate(14deg) translateY(-1px); }
+        }
+
+        .dog-angry { animation: barkShock 0.1s infinite alternate !important; }
+        @keyframes barkShock {
+            0% { transform: scale(1.22) translateY(3px) rotate(9deg); }
+            100% { transform: scale(1.28) translateY(8px) rotate(14deg); }
+        }
+
+        .screen-shake { animation: shakeEffect 0.08s infinite; }
+        @keyframes shakeEffect {
+            0% { transform: translate(2px, 2px) rotate(0.4deg); }
+            100% { transform: translate(-2px, -2px) rotate(-0.4deg); }
+        }
+
+        /* 大盆子盤面 */
+        #bowl {
+            position: absolute;
+            bottom: 5px;
+            width: 530px;
+            height: 140px;
+            background: radial-gradient(circle, #4caf50 60%, #2e7d32 100%);
+            border-radius: 50% / 30%;
+            border-bottom: 12px solid #1b5e20;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.3);
+            z-index: 5;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        #bowl::before {
+            content: "GAOGAO FOODPOOL";
+            position: absolute;
+            bottom: 5px;
+            color: #ffeb3b;
+            font-size: 13px;
+            font-weight: bold;
+            letter-spacing: 2px;
+            opacity: 0.6;
+        }
+
+        #bone-field { position: relative; width: 88%; height: 75%; }
+
+        /* 單根骨頭設定 */
+        .bone {
+            position: absolute;
+            width: 44px;
+            height: 16px;
+            border-radius: 8px;
+            cursor: grab;
+            transition: filter 0.15s, transform 0.1s;
+            z-index: 8;
+        }
+        .bone::before, .bone::after {
+            content: ''; position: absolute; width: 12px; height: 12px; background: inherit; border-radius: 50%;
+        }
+        .bone::before { top: -4px; left: -4px; box-shadow: 0 12px 0 inherit; }
+        .bone::after { top: -4px; right: -4px; box-shadow: 0 12px 0 inherit; }
+        .bone:hover {
+            filter: drop-shadow(0 0 12px #fff) drop-shadow(0 0 5px #ffeb3b);
+            transform: scale(1.22) !important;
+            z-index: 99;
+        }
+
+        .bone-red { background: #ff3333; box-shadow: inset 1px 1px 2px rgba(255,255,255,0.4); }
+        .bone-yellow { background: #ffeb3b; box-shadow: inset 1px 1px 2px rgba(255,255,255,0.6); }
+        .bone-blue { background: #3399ff; box-shadow: inset 1px 1px 2px rgba(255,255,255,0.4); }
+        .bone-white { background: #ffffff; box-shadow: inset 1px 1px 2px rgba(0,0,0,0.1); }
+
+        .bone-dragging {
+            position: fixed !important;
+            pointer-events: none;
+            cursor: grabbing;
+            z-index: 9999 !important;
+            filter: drop-shadow(0 6px 10px rgba(0,0,0,0.4)) !important;
+            transform: scale(1.3) !important;
+        }
+
+        /* 下方玩家置物提籃區 */
+        #player-area {
+            display: none;
+            grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+            gap: 12px;
+            width: 100%;
+            max-width: 1200px;
+            margin-top: 15px;
+        }
+        .basket {
+            background: #fff;
+            border: 3px dashed #cbd5e1;
+            border-radius: 15px;
+            padding: 10px;
+            min-height: 130px;
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            position: relative;
+            transition: all 0.2s;
+        }
+        .basket.active {
+            border-color: var(--primary);
+            background: #ffe3e3;
+            box-shadow: 0 4px 12px rgba(219, 4, 41, 0.15);
+        }
+        .basket.hovered {
+            background: #d1fae5;
+            border-color: #10b981;
+            transform: scale(1.03);
+        }
+        
+        /* 玩家死亡反黑+刪除線樣式 */
+        .basket.eliminated {
+            background: #334155 !important;
+            border-color: #1e293b !important;
+            color: #94a3b8 !important;
+            opacity: 0.55;
+            text-decoration: line-through;
+            transform: scale(0.95);
+            box-shadow: none !important;
+        }
+
+        /* 贏家跳動華麗特效 */
+        .basket.winner-crown {
+            background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%) !important;
+            border: 4px solid var(--gold) !important;
+            box-shadow: 0 0 25px rgba(255, 215, 0, 0.8) !important;
+            color: #92400e !important;
+            z-index: 50;
+            animation: winnerJump 0.5s infinite alternate ease-in-out;
+        }
+        @keyframes winnerJump {
+            0% { transform: translateY(0); }
+            100% { transform: translateY(-15px); }
+        }
+
+        .basket-title { font-size: 14px; font-weight: bold; margin-bottom: 5px; }
+        .basket-inventory { display: flex; flex-wrap: wrap; gap: 4px; width: 100%; justify-content: center; margin-top: 8px; }
+        .basket-inventory .mini-bone { width: 18px; height: 7px; border-radius: 4px; position: relative; }
+        .basket-inventory .mini-bone::before, .basket-inventory .mini-bone::after {
+            content: ''; position: absolute; width: 5px; height: 5px; background: inherit; border-radius: 50%;
+        }
+        .basket-inventory .mini-bone::before { top: -2px; left: -2px; box-shadow: 0 5px 0 inherit; }
+        .basket-inventory .mini-bone::after { top: -2px; right: -2px; box-shadow: 0 5px 0 inherit; }
+
+        #drool-drop { fill: #a0e8ff; opacity: 0; transition: transform 1.2s ease-in, opacity 0.3s; transform-origin: center; }
+    </style>
+</head>
+<body>
+
+    <h1>惡犬來襲！！GaoGao 骨頭爭奪戰</h1>
+
+    <div id="setup-panel" class="panel">
+        <h3>🐶 惡犬看守中...誰敢來挑戰？</h3>
+        <div class="setup-group">
+            <label for="player-count">自訂玩家人數 (2 - 10人):</label>
+            <select id="player-count" onchange="generatePlayerInputs()">
+                <option value="2">2 人</option>
+                <option value="3" selected>3 人</option>
+                <option value="4">4 人</option>
+                <option value="5">5 人</option>
+                <option value="6">6 人</option>
+                <option value="7">7 人</option>
+                <option value="8">8 人</option>
+                <option value="9">9 人</option>
+                <option value="10">10 人</option>
+            </select>
+        </div>
+        <div class="setup-group">
+            <label>設定玩家名稱:</label>
+            <div id="player-names-container"></div>
+        </div>
+        <button onclick="startGame()">開始冒險 🍖</button>
+    </div>
+
+    <div id="game-layout">
+        <div id="left-sidebar">
+            <div class="info-card">
+                <h4>當前行動玩家</h4>
+                <p id="active-player-lbl">玩家 1</p>
+            </div>
+
+            <div id="card-deck" onclick="drawCard()">
+                <div class="card-inner" id="card-inner-box">
+                    <div class="card-face card-front">
+                        <span style="font-size: 50px;">🃏</span>
+                        <p>點擊抽牌</p>
+                    </div>
+                    <div class="card-face card-back">
+                        <p id="card-desc">抽到任務</p>
+                        <p id="card-bones" class="target-count">0 根</p>
+                        <span id="card-icon" style="font-size:24px;">🦴</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="info-card">
+                <h4>本輪進度</h4>
+                <p id="turn-progress-lbl">請先抽牌！</p>
+            </div>
+        </div>
+
+        <div id="stage-panel">
+            <div id="snore-bubble">Zzz...</div>
+
+            <svg id="dog-canvas" viewBox="0 0 320 240">
+                <ellipse cx="160" cy="195" rx="110" ry="52" fill="#a04000" />
+                <ellipse cx="85" cy="230" rx="28" ry="12" fill="#783000" />
+                <ellipse cx="235" cy="230" rx="28" ry="12" fill="#783000" />
+                
+                <g id="dog-interactive" class="dog-breathing" style="transform: rotate(12deg); transform-origin: 160px 140px;">
+                    
+                    <path d="M 90 95 C 65 95, 50 140, 60 175 C 68 200, 95 200, 98 170 C 102 140, 100 110, 90 95 Z" fill="#602000" />
+                    
+                    <path d="M 230 95 C 255 95, 270 140, 260 175 C 252 200, 225 200, 222 170 C 218 140, 220 110, 230 95 Z" fill="#602000" />
+                    
+                    <ellipse cx="160" cy="135" rx="88" ry="72" fill="#a04000" />
+                    <ellipse cx="120" cy="165" rx="35" ry="28" fill="#843200" />
+                    <ellipse cx="200" cy="165" rx="35" ry="28" fill="#843200" />
+                    <ellipse cx="160" cy="155" rx="52" ry="30" fill="#edbb99" />
+                    <path d="M 142 136 C 142 122, 178 122, 178 136 C 178 152, 142 152, 142 136" fill="#1a1a1a" />
+                    
+                    <g id="eyes-closed">
+                        <path d="M 110 122 Q 128 136 142 122" stroke="#1a1a1a" stroke-width="4.5" fill="none" stroke-linecap="round" />
+                        <path d="M 178 122 Q 192 136 210 122" stroke="#1a1a1a" stroke-width="4.5" fill="none" stroke-linecap="round" />
+                    </g>
+                    
+                    <g id="eyes-open" style="display: none;">
+                        <circle cx="122" cy="116" r="16" fill="#ffeb3b" stroke="#000" stroke-width="2" />
+                        <circle cx="122" cy="116" r="8" fill="#d90429" />
+                        <circle cx="198" cy="116" r="16" fill="#ffeb3b" stroke="#000" stroke-width="2" />
+                        <circle cx="198" cy="116" r="8" fill="#d90429" />
+                        <path d="M 98 98 L 142 116" stroke="#1a1a1a" stroke-width="5" stroke-linecap="round" />
+                        <path d="M 222 98 L 178 116" stroke="#1a1a1a" stroke-width="5" stroke-linecap="round" />
+                    </g>
+
+                    <path id="drool-drop" d="M 155 162 C 155 162, 155 182, 160 182 C 165 182, 165 162, 165 162 Z" />
+                    <path id="mouth-closed" d="M 130 164 Q 160 176 190 164" stroke="#602000" stroke-width="3" fill="none" />
+                    
+                    <g id="mouth-open" style="display: none;">
+                        <path d="M 122 160 Q 160 210 198 160 Z" fill="#4a1412" stroke="#000" stroke-width="2" />
+                        <polygon points="130,160 138,175 146,160" fill="white" />
+                        <polygon points="146,160 155,178 164,160" fill="white" />
+                        <polygon points="164,160 173,178 182,160" fill="white" />
+                        <polygon points="182,160 190,175 198,160" fill="white" />
+                    </g>
+                </g>
+            </svg>
+
+            <div id="bowl">
+                <div id="bone-field"></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="player-area"></div>
+
+    <script>
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        function playTone(freq, type, duration, vol=0.1) {
+            try {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = type;
+                osc.frequency.value = freq;
+                gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + duration);
+            } catch(e) {}
+        }
+        function playTick() { playTone(950, 'triangle', 0.04, 0.05); }
+        function playBark() {
+            let now = audioCtx.currentTime;
+            for(let i=0; i<8; i++) {
+                let t = now + i * 0.1;
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(140 - (i*6), t);
+                osc.frequency.linearRampToValueAtTime(50, t + 0.09);
+                gain.gain.setValueAtTime(0.4, t);
+                gain.gain.linearRampToValueAtTime(0.001, t + 0.09);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start(t);
+                osc.stop(t + 0.09);
+            }
+        }
+    </script>
+
+    <script>
+        let players = [];
+        let currentPlayerIdx = 0;
+        let isCardDrawn = false;
+        let bonesToTake = 0;
+        let bonesTakenThisTurn = 0;
+        
+        let totalBonesCount = 28; 
+        let bonesRemaining = 28; 
+        
+        let triggerClickLimit = 0;
+        let totalActionCount = 0;
+        let isGameOver = false;
+        let globalInteractionLock = false; 
+
+        // 惡犬敏感進化變數 (完全隱藏在後台運作)
+        let rageLevel = 0; 
+
+        // 拖曳控制
+        let currentTargetBone = null;
+        let isDragActive = false;
+        let dragTimer = null;
+        let dragSecondsLeft = 4;
+
+        function generatePlayerInputs() {
+            const count = parseInt(document.getElementById('player-count').value);
+            const container = document.getElementById('player-names-container');
+            container.innerHTML = '';
+            for (let i = 1; i <= count; i++) {
+                container.innerHTML += `
+                    <div style="margin-bottom: 8px;">
+                        <input type="text" id="p-name-${i}" value="玩家 ${i}" style="width:100%;">
+                    </div>
+                `;
+            }
+        }
+        generatePlayerInputs();
+
+        function startGame() {
+            if (audioCtx.state === 'suspended') { audioCtx.resume(); }
+
+            const count = parseInt(document.getElementById('player-count').value);
+            
+            // 規則2：動態配置骨頭數量
+            if (count === 2) {
+                totalBonesCount = 10;
+            } else if (count >= 3 && count <= 6) {
+                totalBonesCount = 28;
+            } else {
+                totalBonesCount = 35;
+            }
+            bonesRemaining = totalBonesCount;
+
+            players = [];
+            for (let i = 1; i <= count; i++) {
+                let name = document.getElementById(`p-name-${i}`).value.trim();
+                if(!name) name = `玩家 ${i}`;
+                players.push({ id: i, name: name, score: 0, eliminated: false });
+            }
+
+            rageLevel = 0;
+            generateTriggerLimit();
+            
+            totalActionCount = 0;
+            currentPlayerIdx = 0;
+            isGameOver = false;
+            globalInteractionLock = false;
+
+            document.getElementById('setup-panel').style.display = 'none';
+            document.getElementById('game-layout').style.display = 'grid';
+            document.getElementById('player-area').style.display = 'grid';
+
+            buildBaskets();
+            scatterBones();
+            startTurn();
+        }
+
+        function generateTriggerLimit() {
+            // 隱藏機制：憤怒加成，點擊數隱藏上限會隨出局人數暴跌
+            let baseMin = Math.max(3, 6 - (rageLevel * 2));
+            let baseMax = Math.max(6, 15 - (rageLevel * 3));
+            triggerClickLimit = Math.floor(Math.random() * (baseMax - baseMin + 1)) + baseMin;
+            totalActionCount = 0;
+        }
+
+        function buildBaskets() {
+            const area = document.getElementById('player-area');
+            area.innerHTML = '';
+            area.style.gridTemplateColumns = `repeat(${players.length}, minmax(100px, 1fr))`;
+
+            players.forEach((p, idx) => {
+                area.innerHTML += `
+                    <div class="basket" id="basket-${idx}" data-idx="${idx}">
+                        <div class="basket-title">${p.name}</div>
+                        <div>得分: 🦴 <span id="score-lbl-${idx}">0</span></div>
+                        <div class="basket-inventory" id="basket-inv-${idx}"></div>
+                    </div>
+                `;
+            });
+        }
+
+        function scatterBones() {
+            const field = document.getElementById('bone-field');
+            field.innerHTML = '';
+            const colors = ['red', 'yellow', 'blue', 'white'];
+            
+            let cols = totalBonesCount > 28 ? 9 : 7;
+            let rows = Math.ceil(totalBonesCount / cols);
+            let boneIdx = 0;
+
+            for (let r = 0; r < rows; r++) {
+                for (let c = 0; c < cols; c++) {
+                    if (boneIdx >= totalBonesCount) break;
+
+                    const color = colors[boneIdx % colors.length];
+                    const bone = document.createElement('div');
+                    bone.className = `bone bone-${color}`;
+                    bone.id = `bone-item-${boneIdx}`;
+
+                    const baseLeft = (c * (90/cols)) + 3; 
+                    const baseTop = (r * (80/rows)) + 6;
+                    const randX = Math.random() * 4 - 2;
+                    const randY = Math.random() * 4 - 2;
+                    const angle = Math.random() * 80 - 40;
+
+                    bone.style.left = `${baseLeft + randX}%`;
+                    bone.style.top = `${baseTop + randY}%`;
+                    bone.style.transform = `rotate(${angle}deg)`;
+
+                    bone.addEventListener('mousedown', (e) => onBoneGrabStart(e, bone));
+                    bone.addEventListener('touchstart', (e) => onBoneGrabStart(e, bone), { passive: false });
+
+                    field.appendChild(bone);
+                    boneIdx++;
+                }
+            }
+        }
+
+        function startTurn() {
+            if (isGameOver) return;
+
+            // 勝負條件2：玩家死到剩最後一個
+            const survivors = players.filter(p => !p.eliminated);
+            if (survivors.length === 1) {
+                endGame(survivors[0].id - 1, "survivor-win");
+                return;
+            }
+            if (survivors.length === 0) {
+                endGame(-1, "all-dead");
+                return;
+            }
+
+            // 勝負條件1：在回合開始前作雙重檢查骨頭是否空了
+            if (bonesRemaining <= 0) {
+                checkScoreWinner();
+                return;
+            }
+
+            isCardDrawn = false;
+            bonesToTake = 0;
+            bonesTakenThisTurn = 0;
+            globalInteractionLock = false; 
+
+            document.getElementById('active-player-lbl').innerText = players[currentPlayerIdx].name;
+            document.getElementById('turn-progress-lbl').innerText = "請點擊控制台卡牌抽牌！";
+            document.getElementById('card-inner-box').classList.remove('flipped');
+
+            document.querySelectorAll('.basket').forEach((b, idx) => {
+                b.classList.remove('active');
+                if(idx === currentPlayerIdx && !players[idx].eliminated) b.classList.add('active');
+            });
+        }
+
+        function nextTurn() {
+            if (isGameOver) return;
+
+            let searchCount = 0;
+            do {
+                currentPlayerIdx = (currentPlayerIdx + 1) % players.length;
+                searchCount++;
+            } while (players[currentPlayerIdx].eliminated && searchCount <= players.length);
+
+            startTurn();
+        }
+
+        function drawCard() {
+            if (isCardDrawn || isGameOver || globalInteractionLock) return;
+            playTone(550, 'sine', 0.08);
+
+            const r = Math.random();
+            if (r < 0.1) {
+                bonesToTake = 0;
+                document.getElementById('card-desc').innerText = "😸 貓咪神偷";
+                document.getElementById('card-bones').innerText = "安全免抽";
+                document.getElementById('card-icon').innerText = "🐟";
+                document.getElementById('turn-progress-lbl').innerText = "幸運！本回合安全避開，換下一位...";
+                
+                document.getElementById('card-inner-box').classList.add('flipped');
+                isCardDrawn = true;
+                globalInteractionLock = true;
+                setTimeout(nextTurn, 1600);
+            } else {
+                bonesToTake = r < 0.5 ? 1 : (r < 0.82 ? 2 : 3);
+                if(bonesToTake > bonesRemaining) bonesToTake = bonesRemaining;
+
+                document.getElementById('card-desc').innerText = `指定拿取`;
+                document.getElementById('card-bones').innerText = `${bonesToTake} 根`;
+                document.getElementById('card-icon').innerText = "Bone";
+
+                document.getElementById('card-inner-box').classList.add('flipped');
+                isCardDrawn = true;
+                
+                document.getElementById('turn-progress-lbl').innerText = `請點擊拖曳骨頭回你的籃子 (需取 ${bonesToTake} 根)`;
+            }
+        }
+
+        function onBoneGrabStart(e, bone) {
+            if (isGameOver || !isCardDrawn || bonesToTake === 0 || bonesTakenThisTurn >= bonesToTake || globalInteractionLock) return;
+            if (isDragActive) return;
+
+            e.preventDefault();
+            currentTargetBone = bone;
+            isDragActive = true;
+            totalActionCount++;
+
+            if (totalActionCount >= triggerClickLimit) {
+                triggerBite();
+                return;
+            }
+
+            document.getElementById('dog-interactive').className = 'dog-agitated';
+            currentTargetBone.classList.add('bone-dragging');
+            moveBone(e);
+
+            // 隱藏機制：每死一個人時限減少 1 秒
+            dragSecondsLeft = Math.max(1.0, 4.0 - rageLevel);
+            
+            dragTimer = setInterval(() => {
+                dragSecondsLeft -= 0.1;
+                if (dragSecondsLeft <= 0) {
+                    clearInterval(dragTimer);
+                    triggerBite(); 
+                    return;
+                }
+                if (Math.abs(Math.floor(dragSecondsLeft * 10) % 10) === 0) {
+                    playTick();
+                }
+                if (Math.random() < (0.07 + rageLevel * 0.03)) {
+                    triggerDogMicroInteraction();
+                }
+            }, 100);
+
+            window.addEventListener('mousemove', onBoneDrag);
+            window.addEventListener('touchmove', onBoneDrag, { passive: false });
+            window.addEventListener('mouseup', onBoneDrop);
+            window.addEventListener('touchend', onBoneDrop);
+        }
+
+        function onBoneDrag(e) {
+            if (!isDragActive) return;
+            moveBone(e);
+            checkBasketHover(e);
+        }
+
+        function moveBone(e) {
+            const pageX = e.touches ? e.touches[0].pageX : e.clientX;
+            const pageY = e.touches ? e.touches[0].pageY : e.clientY;
+            currentTargetBone.style.left = `${pageX - 22}px`;
+            currentTargetBone.style.top = `${pageY - 8}px`;
+        }
+
+        function checkBasketHover(e) {
+            const pageX = e.touches ? e.touches[0].pageX : e.clientX;
+            const pageY = e.touches ? e.touches[0].pageY : e.clientY;
+
+            document.querySelectorAll('.basket').forEach((b) => {
+                b.classList.remove('hovered');
+                if(b.classList.contains('eliminated')) return; 
+
+                const rect = b.getBoundingClientRect();
+                if (pageX >= rect.left && pageX <= rect.right && pageY >= rect.top && pageY <= rect.bottom) {
+                    b.classList.add('hovered');
+                }
+            });
+        }
+
+        function onBoneDrop(e) {
+            if (!isDragActive) return;
+            isDragActive = false;
+            clearInterval(dragTimer);
+
+            window.removeEventListener('mousemove', onBoneDrag);
+            window.removeEventListener('touchmove', onBoneDrag);
+            window.removeEventListener('mouseup', onBoneDrop);
+            window.removeEventListener('touchend', onBoneDrop);
+
+            const activeBasket = document.querySelector('.basket.hovered');
+            
+            if (activeBasket && parseInt(activeBasket.dataset.idx) === currentPlayerIdx) {
+                playTone(530, 'sine', 0.08, 0.15); 
+
+                const player = players[currentPlayerIdx];
+                player.score++;
+                document.getElementById(`score-lbl-${currentPlayerIdx}`).innerText = player.score;
+
+                const inv = document.getElementById(`basket-inv-${currentPlayerIdx}`);
+                const colorClass = currentTargetBone.className.match(/bone-\w+/)[0];
+                const mini = document.createElement('div');
+                mini.className = `mini-bone ${colorClass}`;
+                inv.appendChild(mini);
+
+                currentTargetBone.remove();
+                currentTargetBone = null;
+
+                bonesTakenThisTurn++;
+                bonesRemaining--; // 骨頭池剩餘數量遞減
+
+                // 核心修復：落點瞬間進行骨頭清空判定，杜絕卡住漏洞
+                if (bonesRemaining <= 0) {
+                    globalInteractionLock = true;
+                    document.getElementById('turn-progress-lbl').innerText = "最後一根骨頭已被取走！正進行最終結算...";
+                    document.getElementById('dog-interactive').className = 'dog-breathing';
+                    setTimeout(checkScoreWinner, 400); // 瞬間無縫切入遊戲勝負結算
+                    return;
+                }
+
+                if (bonesTakenThisTurn >= bonesToTake) {
+                    globalInteractionLock = true; 
+                    document.getElementById('turn-progress-lbl').innerText = "本輪任務完成！換人中...";
+                    document.getElementById('dog-interactive').className = 'dog-breathing';
+                    setTimeout(nextTurn, 1000);
+                } else {
+                    document.getElementById('turn-progress-lbl').innerText = `成功！還差 ${bonesToTake - bonesTakenThisTurn} 根，請繼續拖曳。`;
+                    document.getElementById('dog-interactive').className = 'dog-breathing';
+                }
+            } else {
+                // 彈回
+                playTone(180, 'triangle', 0.2);
+                currentTargetBone.classList.remove('bone-dragging');
+                currentTargetBone.style.position = 'absolute';
+                currentTargetBone.style.left = `${Math.random()*60 + 15}%`;
+                currentTargetBone.style.top = `${Math.random()*50 + 15}%`;
+                currentTargetBone = null;
+
+                document.getElementById('dog-interactive').className = 'dog-breathing';
+                document.getElementById('turn-progress-lbl').innerText = "無效位置！骨頭彈回，請重新拖曳！";
+            }
+
+            document.querySelectorAll('.basket').forEach(b => b.classList.remove('hovered'));
+        }
+
+        function triggerDogMicroInteraction() {
+            const interactiveG = document.getElementById('dog-interactive');
+            if (Math.random() < 0.4) {
+                const drool = document.getElementById('drool-drop');
+                drool.style.opacity = '1';
+                drool.style.transform = 'translateY(32px) scaleY(1.3)';
+                setTimeout(() => {
+                    drool.style.opacity = '0';
+                    drool.style.transform = 'translateY(0) scaleY(1)';
+                }, 1200);
+            } else {
+                interactiveG.classList.add('dog-twitch');
+                playTone(160, 'sine', 0.1, 0.05);
+                setTimeout(() => { interactiveG.classList.remove('dog-twitch'); }, 300);
+            }
+        }
+
+        function triggerBite() {
+            globalInteractionLock = true; 
+            if(isDragActive) {
+                isDragActive = false;
+                clearInterval(dragTimer);
+                window.removeEventListener('mousemove', onBoneDrag);
+                window.removeEventListener('touchmove', onBoneDrag);
+            }
+
+            playBark();
+
+            document.getElementById('eyes-closed').style.display = 'none';
+            document.getElementById('mouth-closed').style.display = 'none';
+            document.getElementById('eyes-open').style.display = 'block';
+            document.getElementById('mouth-open').style.display = 'block';
+            document.getElementById('snore-bubble').style.display = 'none';
+
+            document.getElementById('dog-interactive').className = 'dog-angry';
+            document.body.classList.add('screen-shake');
+
+            const loser = players[currentPlayerIdx];
+            loser.eliminated = true;
+            
+            const basketEl = document.getElementById(`basket-${currentPlayerIdx}`);
+            basketEl.classList.remove('active');
+            basketEl.classList.add('eliminated'); 
+
+            if (currentTargetBone) {
+                currentTargetBone.remove();
+                currentTargetBone = null;
+            }
+
+            document.getElementById('turn-progress-lbl').innerText = `💥 惡犬暴怒！！ ${loser.name} 出局被淘汰！`;
+
+            rageLevel++;
+            generateTriggerLimit();
+
+            setTimeout(() => {
+                document.body.classList.remove('screen-shake');
+                
+                document.getElementById('eyes-closed').style.display = 'block';
+                document.getElementById('mouth-closed').style.display = 'block';
+                document.getElementById('eyes-open').style.display = 'none';
+                document.getElementById('mouth-open').style.display = 'none';
+                document.getElementById('snore-bubble').style.display = 'block';
+                document.getElementById('dog-interactive').className = 'dog-breathing';
+
+                const survivors = players.filter(p => !p.eliminated);
+                if (survivors.length <= 1) {
+                    if(survivors.length === 1) {
+                        endGame(survivors[0].id - 1, "survivor-win");
+                    } else {
+                        endGame(-1, "all-dead");
+                    }
+                } else {
+                    // 若此時骨頭恰好也被清空
+                    if (bonesRemaining <= 0) {
+                        checkScoreWinner();
+                    } else {
+                        nextTurn();
+                    }
+                }
+            }, 2200);
+        }
+
+        function checkScoreWinner() {
+            let maxScore = -1;
+            let winnerIdx = -1;
+            
+            players.forEach((p, idx) => {
+                if (!p.eliminated && p.score > maxScore) {
+                    maxScore = p.score;
+                    winnerIdx = idx;
+                }
+            });
+
+            if (winnerIdx !== -1) {
+                endGame(winnerIdx, "bone-empty");
+            } else {
+                endGame(-1, "all-dead");
+            }
+        }
+
+        function endGame(winnerIdx, reason) {
+            isGameOver = true;
+            globalInteractionLock = true;
+            clearInterval(dragTimer);
+
+            let msg = "";
+            if (reason === "survivor-win") {
+                msg = `🏆 惡犬退散！其他挑戰者全數出局，最後倖存者獲勝！`;
+            } else if (reason === "bone-empty") {
+                msg = `🍖 骨頭被完全清空！恭喜生還者中積分最高的玩家獲勝！`;
+            } else {
+                msg = `😱 全軍覆沒！所有人都被惡犬吵醒淘汰了！`;
+            }
+
+            document.getElementById('turn-progress-lbl').innerText = msg;
+            document.querySelectorAll('.basket').forEach(b => b.classList.remove('active'));
+
+            if (winnerIdx !== -1) {
+                const winBasket = document.getElementById(`basket-${winnerIdx}`);
+                winBasket.classList.add('winner-crown');
+                const title = winBasket.querySelector('.basket-title');
+                title.innerHTML = `👑 ${players[winnerIdx].name} (WINNER)`;
+                
+                playTone(523, 'sine', 0.15, 0.2);
+                setTimeout(() => playTone(659, 'sine', 0.15, 0.2), 150);
+                setTimeout(() => playTone(784, 'sine', 0.3, 0.2), 300);
+            }
+
+            setTimeout(() => {
+                let scoreSheet = players.map(p => `${p.name}: ${p.score}分 ${p.eliminated ? '(已出局)' : ''}`).join('\n');
+                alert(`🏁 戰局結算報告 🏁\n\n${msg}\n\n太棒了！大家都是出色的神偷，請繼續保持手速！\n\n【全場積分排行】:\n${scoreSheet}`);
+                
+                document.getElementById('game-layout').style.display = 'none';
+                document.getElementById('player-area').style.display = 'none';
+                document.getElementById('setup-panel').style.display = 'block';
+            }, 4500);
+        }
+    </script>
+</body>
+</html>

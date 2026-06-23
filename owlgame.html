@@ -1,0 +1,1217 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>貓頭鷹回家 (Hoot Owl Hoot!) 豪華升級版</title>
+    <style>
+        *, *::before, *::after {
+            box-sizing: border-box;
+            user-select: none;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif, "Microsoft JhengHei";
+            background-color: #11131e;
+            color: #f5f6fa;
+            margin: 0;
+            padding: 20px;
+            display: block;
+            transition: background 1.5s ease, filter 1.5s ease;
+        }
+        
+        /* Sun Position Based Environmental Lighting classes (Requirement 4) */
+        body.sun-stage-normal {
+            background-color: #11131e;
+        }
+        body.sun-stage-dawn {
+            background-color: #2c2541; /* Soft early morning purple-orange hue */
+            box-shadow: inset 0 0 100px rgba(230, 126, 34, 0.2);
+        }
+        body.sun-stage-daylight {
+            background-color: #57606f; /* Bright daylight skies contrast */
+            color: #1e272e;
+        }
+        body.sun-stage-melt {
+            background-color: #f39c12; /* Intensely blinding hot orange warning */
+            color: #000000;
+            animation: melt-vibe 0.5s infinite alternate;
+        }
+        body.sun-stage-fire {
+            background-color: #c0392b; /* Scorching burning red fire */
+            color: #ffffff;
+        }
+
+        @keyframes melt-vibe {
+            0% { filter: saturate(1) brightness(1); }
+            100% { filter: saturate(1.3) brightness(1.15); }
+        }
+
+        .container {
+            max-width: 1300px;
+            margin: 0 auto;
+        }
+        header {
+            text-align: center;
+            margin-bottom: 15px;
+            border-bottom: 2px solid rgba(255,255,255,0.1);
+            padding-bottom: 10px;
+            transition: border-color 1s;
+        }
+        .sun-stage-daylight header, .sun-stage-melt header {
+            border-bottom: 2px solid rgba(0,0,0,0.15);
+        }
+        h1 {
+            color: #ffdd57;
+            margin: 0 0 5px 0;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+            font-size: 24pt;
+        }
+        .sun-stage-daylight h1 { color: #2f3542; text-shadow: none; }
+        .sun-stage-melt h1 { color: #d35400; text-shadow: none; }
+        
+        p.subtitle {
+            color: #a2a8d3;
+            margin: 0;
+            font-size: 11pt;
+        }
+        .sun-stage-daylight p.subtitle, .sun-stage-melt p.subtitle {
+            color: #2f3542;
+        }
+        
+        /* Setup Configuration Screen */
+        #setup-screen {
+            background-color: #25283d;
+            border-radius: 12px;
+            padding: 25px;
+            box-shadow: 0 8px 16px rgba(0,0,0,0.4);
+            max-width: 600px;
+            margin: 40px auto;
+            border: 1px solid #484b6a;
+            color: white;
+        }
+        .form-group {
+            margin-bottom: 20px;
+        }
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: bold;
+            color: #ffdd57;
+            font-size: 12pt;
+        }
+        select, input[type="text"] {
+            width: 100%;
+            padding: 10px;
+            border-radius: 6px;
+            border: 1px solid #484b6a;
+            background-color: #1a1c29;
+            color: white;
+            font-size: 11pt;
+        }
+        #player-names-container {
+            background-color: #1a1c29;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 10px;
+        }
+        .player-name-input {
+            margin-bottom: 10px;
+        }
+        .btn {
+            background-color: #4cd137;
+            color: #1a1c29;
+            border: none;
+            padding: 12px 24px;
+            font-size: 13pt;
+            font-weight: bold;
+            border-radius: 6px;
+            cursor: pointer;
+            width: 100%;
+            transition: background 0.2s, transform 0.1s;
+        }
+        .btn:hover {
+            background-color: #44bd32;
+            transform: scale(1.01);
+        }
+
+        /* Layout Grid setup */
+        #game-screen {
+            display: none;
+        }
+        .game-layout {
+            display: table;
+            width: 100%;
+        }
+        .game-col-left {
+            display: table-cell;
+            width: 63%;
+            vertical-align: top;
+            padding-right: 20px;
+        }
+        .game-col-right {
+            display: table-cell;
+            width: 37%;
+            vertical-align: top;
+            background-color: #25283d;
+            border-radius: 12px;
+            padding: 20px;
+            border: 1px solid #484b6a;
+            transition: background-color 1s, border-color 1s;
+        }
+        
+        .sun-stage-daylight .game-col-right {
+            background-color: #f1f2f6;
+            border-color: #ced4da;
+        }
+        .sun-stage-melt .game-col-right {
+            background-color: #f1c40f;
+            border-color: #d35400;
+        }
+
+        /* Sun Track Progress bar component */
+        .sun-tracker-container {
+            background: linear-gradient(90deg, #111424, #2a1b40, #692d42, #b56c4c, #e8c374);
+            border-radius: 8px;
+            padding: 10px;
+            margin-bottom: 15px;
+            border: 2px solid #3a3f58;
+            box-shadow: inset 0 0 10px rgba(0,0,0,0.5);
+        }
+        .sun-tracker-title {
+            font-size: 11pt;
+            font-weight: bold;
+            margin-bottom: 8px;
+            color: #ffffff;
+            display: flex;
+            justify-content: space-between;
+        }
+        .sun-track {
+            display: table;
+            width: 100%;
+            table-layout: fixed;
+            border-collapse: separate;
+            border-spacing: 2px;
+        }
+        .sun-cell {
+            display: table-cell;
+            height: 38px;
+            background-color: rgba(255,255,255,0.15);
+            border: 1px solid rgba(255,255,255,0.2);
+            border-radius: 4px;
+            text-align: center;
+            vertical-align: middle;
+            position: relative;
+        }
+        .sun-cell.start { background-color: rgba(52, 152, 219, 0.4); }
+        .sun-cell.end { background-color: rgba(231, 76, 60, 0.5); }
+        .sun-token {
+            width: 30px;
+            height: 30px;
+            background-color: #ffdd57;
+            border-radius: 50%;
+            margin: auto;
+            box-shadow: 0 0 12px #ffdd57;
+            display: block;
+            animation: pulse-sun 1.5s infinite alternate;
+        }
+        .sun-token::after {
+            content: "☀️";
+            font-size: 15px;
+            line-height: 30px;
+            display: block;
+            text-align: center;
+        }
+        @keyframes pulse-sun {
+            0% { transform: scale(0.9); box-shadow: 0 0 6px #ffdd57; }
+            100% { transform: scale(1.15); box-shadow: 0 0 18px #ffdd57; }
+        }
+
+        /* Fire effect background for cell 13 (Requirement 4) */
+        .sun-cell-fire-bg {
+            background: linear-gradient(0deg, #e74c3c, #f1c40f) !important;
+            animation: fire-flicker 0.3s infinite alternate;
+        }
+        @keyframes fire-flicker {
+            0% { opacity: 0.8; }
+            100% { opacity: 1; box-shadow: inset 0 0 15px #e67e22; }
+        }
+
+        /* SVG Board Canvas setup */
+        .board-container {
+            background-color: #161824;
+            border-radius: 12px;
+            padding: 10px;
+            text-align: center;
+            border: 1px solid #3a3f58;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+            position: relative;
+            transition: background-color 1s;
+        }
+        .sun-stage-daylight .board-container { background-color: #dfe4ea; border-color: #ced4da; }
+        .sun-stage-melt .board-container { background-color: #f7d794; border-color: #e67e22; }
+
+        #game-board-svg {
+            max-width: 100%;
+            height: auto;
+            background-color: #0c0e17;
+            border-radius: 8px;
+            transition: background-color 1s;
+        }
+        .sun-stage-daylight #game-board-svg { background-color: #f1f2f6; }
+        .sun-stage-melt #game-board-svg { background-color: #f5cd79; }
+
+        /* Status instruction Card */
+        .status-panel {
+            background-color: #1a1c29;
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 15px;
+            border-left: 5px solid #ffdd57;
+            transition: background-color 0.5s;
+        }
+        .sun-stage-daylight .status-panel { background-color: #ffffff; border-left-color: #2f3542; }
+        .sun-stage-melt .status-panel { background-color: #ffffff; border-left-color: #e67e22; }
+
+        .status-text {
+            font-size: 12pt;
+            font-weight: bold;
+            color: #ffffff;
+        }
+        .sun-stage-daylight .status-text, .sun-stage-melt .status-text { color: #2f3542; }
+        
+        .action-hint {
+            font-size: 10pt;
+            color: #a2a8d3;
+            margin-top: 5px;
+        }
+        .sun-stage-daylight .action-hint, .sun-stage-melt .action-hint { color: #57606f; }
+
+        /* Active/Inactive Players lists cards rows */
+        .player-card {
+            background-color: #1d2033;
+            border: 1px solid #3a3f58;
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 12px;
+            position: relative;
+            transition: background-color 0.5s, border-color 0.5s;
+        }
+        .sun-stage-daylight .player-card { background-color: #ffffff; border-color: #ced4da; color: #2f3542; }
+        .sun-stage-melt .player-card { background-color: #ffffff; border-color: #f39c12; color: #2f3542; }
+
+        .player-card.active {
+            border: 2px solid #4cd137;
+            background-color: #222a3a;
+        }
+        .sun-stage-daylight .player-card.active { background-color: #eef5eb; border-color: #2ed573; }
+        .sun-stage-melt .player-card.active { background-color: #fff9e6; border-color: #e67e22; }
+
+        .player-card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 6px;
+            font-weight: bold;
+        }
+        .active-badge {
+            display: none;
+            background-color: #4cd137;
+            color: #1a1c29;
+            font-size: 8pt;
+            padding: 2px 6px;
+            border-radius: 4px;
+        }
+        .player-card.active .active-badge { display: inline-block; }
+
+        .cards-row {
+            display: flex;
+            gap: 10px;
+            margin-top: 5px;
+        }
+        .game-card {
+            width: 58px;
+            height: 58px;
+            background-color: white;
+            border-radius: 8px;
+            border: 2px solid #95a5a6;
+            cursor: not-allowed;
+            position: relative;
+            transition: transform 0.15s, box-shadow 0.15s;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.15);
+        }
+        .player-card.active .game-card { cursor: pointer; }
+        .player-card.active .game-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 5px 10px rgba(0,0,0,0.25);
+        }
+        .player-card.active .game-card.selected {
+            border: 3.5px solid #f1c40f;
+            box-shadow: 0 0 12px #f1c40f;
+            transform: translateY(-4px);
+        }
+        .card-circle {
+            width: 38px;
+            height: 38px;
+            border-radius: 50%;
+            position: absolute;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            border: 1px solid rgba(0,0,0,0.1);
+        }
+        .card-sun::before {
+            content: "☀️";
+            font-size: 24px;
+            position: absolute;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+        }
+
+        /* Color classes map */
+        .color-yellow { background-color: #f1c40f; }
+        .color-blue { background-color: #2980b9; }
+        .color-red { background-color: #e74c3c; }
+        .color-green { background-color: #2ecc71; }
+        .color-purple { background-color: #9b59b6; }
+        .color-orange { background-color: #e67e22; }
+
+        /* Console game history log */
+        .log-panel {
+            margin-top: 15px;
+            background-color: #1a1c29;
+            border-radius: 8px;
+            padding: 12px;
+            border: 1px solid #3a3f58;
+            transition: background-color 0.5s;
+        }
+        .sun-stage-daylight .log-panel, .sun-stage-melt .log-panel { background-color: #ffffff; border-color: #ced4da; }
+        .log-title { font-size: 10pt; font-weight: bold; color: #a2a8d3; margin-bottom: 5px; }
+        .sun-stage-daylight .log-title, .sun-stage-melt .log-title { color: #7f8c8d; }
+        .log-content {
+            height: 110px;
+            overflow-y: auto;
+            font-size: 9.5pt;
+            font-family: monospace;
+            color: #ced6e0;
+        }
+        .sun-stage-daylight .log-content, .sun-stage-melt .log-content { color: #2c3e50; }
+        .log-entry { margin-bottom: 4px; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 2px; }
+
+        /* Dynamic SVG Owl Token elements styling (Requirement 1) */
+        .owl-interactive-group {
+            transition: transform 0.3s ease;
+        }
+        .owl-interactive-group.moving-active {
+            transition: none; /* Controlled frame by frame by javascript animation timeline steps */
+        }
+        .owl-interactive-group:hover {
+            filter: brightness(1.1) contrast(1.1);
+        }
+        .owl-interactive-group.pulse-highlight {
+            animation: target-glow 0.8s infinite alternate;
+        }
+        @keyframes target-glow {
+            0% { filter: drop-shadow(0px 0px 2px #fff); }
+            100% { filter: drop-shadow(0px 0px 10px #ffdd57) brightness(1.2); }
+        }
+
+        /* SVG Text Fly-over Jump Text overlay (Requirement 3) */
+        .jump-text-pop {
+            font-size: 14px;
+            font-weight: bold;
+            fill: #ffda79;
+            stroke: #000;
+            stroke-width: 3px;
+            paint-order: stroke fill;
+            text-anchor: middle;
+            animation: pop-up-fade 1.2s forwards ease-out;
+        }
+        @keyframes pop-up-fade {
+            0% { transform: translateY(0px) scale(0.5); opacity: 0; }
+            30% { transform: translateY(-15px) scale(1.3); opacity: 1; }
+            100% { transform: translateY(-35px) scale(1); opacity: 0; }
+        }
+
+        /* Flame fire overlay layout at the top of game board at position 13 */
+        .fire-particles-overlay {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none;
+            display: none;
+            background: radial-gradient(circle inside, transparent, rgba(231, 76, 60, 0.4));
+            box-shadow: inset 0 0 80px rgba(230, 126, 34, 0.6);
+            border-radius: 12px;
+        }
+
+        /* Dialog Modals */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background-color: rgba(0,0,0,0.85);
+            z-index: 2000;
+            align-items: center;
+            justify-content: center;
+        }
+        .modal-content {
+            background-color: #25283d;
+            border-radius: 12px;
+            padding: 30px;
+            max-width: 500px;
+            width: 90%;
+            text-align: center;
+            border: 3px solid #ffdd57;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.6);
+            color: white;
+        }
+        .modal-title { font-size: 22pt; font-weight: bold; margin-bottom: 15px; }
+        .modal-title.win { color: #4cd137; text-shadow: 0 0 10px rgba(76,209,55,0.4); }
+        .modal-title.lose { color: #e74c3c; text-shadow: 0 0 10px rgba(231,76,60,0.4); }
+        .modal-body { font-size: 13pt; margin-bottom: 25px; line-height: 1.6; }
+
+        @media (max-width: 900px) {
+            .game-layout, .game-col-left, .game-col-right { display: block; width: 100%; padding-right: 0; }
+            .game-col-right { margin-top: 15px; }
+        }
+    </style>
+</head>
+<body class="sun-stage-normal">
+
+<div class="container">
+    <header>
+        <h1>🦉 貓頭鷹回家 (Hoot Owl Hoot!) <span style="font-size: 14pt; vertical-align: middle; background:#e67e22; color:#fff; padding:3px 8px; border-radius:4px;">豪華動畫版</span></h1>
+        <p class="subtitle">攜手互助的兒童合作桌遊 — 打出色彩卡、觸發連鎖跳躍，在日出融化前送小貓頭鷹回樹洞！</p>
+    </header>
+
+    <!-- SETUP SCREEN -->
+    <div id="setup-screen">
+        <h2 style="margin-top:0; color:#ffdd57; text-align:center;">🌳 遊戲新局設定</h2>
+        
+        <div class="form-group">
+            <label for="player-count">玩家人數 (2 - 5人)：</label>
+            <select id="player-count" onchange="updatePlayerInputs()">
+                <option value="2">2 人</option>
+                <option value="3" selected>3 人</option>
+                <option value="4">4 人</option>
+                <option value="5">5 人</option>
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label>玩家姓名自訂：</label>
+            <div id="player-names-container"></div>
+        </div>
+
+        <div class="form-group">
+            <label for="owl-count">難度選擇 (地圖上的貓頭鷹總數)：</label>
+            <select id="owl-count">
+                <option value="3">簡單 (3隻小貓頭鷹)</option>
+                <option value="4" selected>標準 (4隻小貓頭鷹)</option>
+                <option value="5">進階挑戰 (5隻小貓頭鷹)</option>
+                <option value="6">大師極限 (6隻大貓頭鷹)</option>
+            </select>
+        </div>
+
+        <button class="btn" onclick="startGame()">開始合作挑戰 ➔</button>
+    </div>
+
+    <!-- MAIN GAME SCREEN -->
+    <div id="game-screen">
+        <div class="game-layout">
+            
+            <!-- LEFT COLUMN: PROGRESS BAR & BOARD CONTEXT -->
+            <div class="game-col-left">
+                <!-- Sun Track Tracker (Requirement 4 Dynamic Lighting Controls) -->
+                <div class="sun-tracker-container">
+                    <div class="sun-tracker-title">
+                        <span id="sun-title-label">☀️ 天亮時間軌道控制</span>
+                        <span id="sun-status-text">第 0 / 13 格 (深夜)</span>
+                    </div>
+                    <div class="sun-track" id="sun-track-bar"></div>
+                </div>
+
+                <!-- Interactive Map Canvas Container -->
+                <div class="board-container">
+                    <div id="fire-overlay" class="fire-particles-overlay"></div>
+                    <svg id="game-board-svg" viewBox="0 0 620 620" width="100%">
+                        <g id="board-tracks-layer"></g>
+                        <g id="nest-home-layer"></g>
+                        <g id="fx-layer"></g>
+                        <g id="owls-tokens-layer"></g>
+                    </svg>
+                </div>
+            </div>
+
+            <!-- RIGHT COLUMN: PLAYERS CONTROLS & HAND CARDS & HISTORY LOG -->
+            <div class="game-col-right">
+                <div class="status-panel">
+                    <div class="status-text" id="current-action-text">初始化中...</div>
+                    <div class="action-hint" id="current-hint-text">請先選擇您面前的手牌。</div>
+                </div>
+
+                <div class="players-panel-title" style="font-weight:bold; font-size:12pt; margin-bottom:10px; border-bottom:1px solid rgba(128,128,128,0.3); padding-bottom:5px;">👥 全體玩家手牌 (公開資訊)</div>
+                <div id="players-hands-list"></div>
+
+                <div class="log-panel">
+                    <div class="log-title">📋 冒險行動日誌</div>
+                    <div class="log-content" id="log-content-box"></div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+</div>
+
+<!-- OVERLAY DIALOG MODAL -->
+<div id="end-modal" class="modal">
+    <div class="modal-content">
+        <div id="modal-title-element" class="modal-title">結果</div>
+        <div id="modal-body-element" class="modal-body">內容</div>
+        <button class="btn" onclick="resetToSetup()">重開一局 ↩</button>
+    </div>
+</div>
+
+<script>
+    const COLORS = ['yellow', 'blue', 'red', 'green', 'purple', 'orange'];
+    const COLOR_HEX = {
+        'yellow': '#f1c40f', 'blue': '#2980b9', 'red': '#e74c3c',
+        'green': '#2ecc71', 'purple': '#9b59b6', 'orange': '#e67e22'
+    };
+    const COLOR_NAMES = {
+        'yellow': '黃色', 'blue': '藍色', 'red': '紅色',
+        'green': '綠色', 'purple': '紫色', 'orange': '橘色'
+    };
+
+    // Distribute 36 path slot tiles spiraling inside
+    let trackSequence = [];
+    const totalTrackSlots = 36;
+    for (let i = 0; i < totalTrackSlots; i++) {
+        trackSequence.push(COLORS[i % COLORS.length]);
+    }
+
+    let gameState = {
+        players: [],
+        currentPlayerIdx: 0,
+        sunPosition: 0,
+        maxSun: 13,
+        owls: [],              // Current step integer index (0-35) or 'nest'
+        deck: [],
+        selectedCardIdx: null,
+        totalOwls: 4,
+        isGameOver: false,
+        isAnimating: false     // Lock user input actions during step path transitions
+    };
+
+    let slotCoordinates = [];
+    const nestCenterX = 310;
+    const nestCenterY = 290;
+
+    window.onload = function() {
+        updatePlayerInputs();
+    };
+
+    function updatePlayerInputs() {
+        const count = parseInt(document.getElementById('player-count').value);
+        const container = document.getElementById('player-names-container');
+        container.innerHTML = '';
+        for (let i = 1; i <= count; i++) {
+            container.innerHTML += `
+                <div class="player-name-input">
+                    <input type="text" id="player-name-${i}" value="玩家 ${i}" placeholder="輸入玩家 ${i} 姓名" maxLength="10">
+                </div>
+            `;
+        }
+    }
+
+    function buildDeck() {
+        let deck = [];
+        // Standard physical card layout counts: 14 sun cards, 36 color tokens
+        for (let i = 0; i < 14; i++) deck.push('sun');
+        COLORS.forEach(color => {
+            for (let i = 0; i < 6; i++) deck.push(color);
+        });
+        for (let i = deck.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [deck[i], deck[j]] = [deck[j], deck[i]];
+        }
+        return deck;
+    }
+
+    function addLog(msg) {
+        const box = document.getElementById('log-content-box');
+        box.innerHTML += `<div class="log-entry">${msg}</div>`;
+        box.scrollTop = box.scrollHeight;
+    }
+
+    // Geometry calculations to build board
+    function computeTrackCoordinates() {
+        slotCoordinates = [];
+        // Generate an elegant multi-ring spiral trail winding clockwise toward central tree nest
+        for (let i = 0; i < totalTrackSlots; i++) {
+            let currentAngle = 0.4 + (i * (2.42 * Math.PI / 24));
+            let currentRadius = 240 - (i * 4.3);
+            let x = nestCenterX + currentRadius * Math.cos(currentAngle);
+            let y = nestCenterY + currentRadius * Math.sin(currentAngle);
+            slotCoordinates.push({ x: x, y: y });
+        }
+    }
+
+    function drawBoard() {
+        computeTrackCoordinates();
+        const tracksLayer = document.getElementById('board-tracks-layer');
+        const nestLayer = document.getElementById('nest-home-layer');
+        tracksLayer.innerHTML = '';
+        nestLayer.innerHTML = '';
+
+        // Draw background trail vector line
+        let dPath = `M ${slotCoordinates[0].x} ${slotCoordinates[0].y}`;
+        for(let i = 1; i < slotCoordinates.length; i++) {
+            dPath += ` L ${slotCoordinates[i].x} ${slotCoordinates[i].y}`;
+        }
+        tracksLayer.innerHTML += `<path d="${dPath}" fill="none" stroke="#2c3e50" stroke-width="38" stroke-linecap="round" stroke-linejoin="round" opacity="0.45" />`;
+        tracksLayer.innerHTML += `<path d="${dPath}" fill="none" stroke="#ffffff" stroke-width="2" stroke-dasharray="6,6" opacity="0.2" />`;
+
+        // Draw circular step tiles (1-36 labels mapped nicely)
+        slotCoordinates.forEach((coord, idx) => {
+            const color = trackSequence[idx];
+            const hex = COLOR_HEX[color];
+            tracksLayer.innerHTML += `
+                <g style="cursor:pointer;" onclick="handleSlotClick(${idx})">
+                    <circle cx="${coord.x}" cy="${coord.y}" r="17" fill="${hex}" stroke="#111" stroke-width="2" />
+                    <text x="${coord.x}" y="${coord.y + 4}" font-size="10" font-weight="bold" fill="#000" text-anchor="middle" opacity="0.85">${idx + 1}</text>
+                </g>
+            `;
+        });
+
+        // Center tree hole nest goal
+        nestLayer.innerHTML += `
+            <circle cx="${nestCenterX}" cy="${nestCenterY}" r="55" fill="#5c4033" stroke="#ffdd57" stroke-width="3" filter="drop-shadow(0px 4px 6px rgba(0,0,0,0.6))" />
+            <circle cx="${nestCenterX}" cy="${nestCenterY}" r="45" fill="#3d2b22" />
+            <text x="${nestCenterX}" y="${nestCenterY - 20}" font-size="12" font-weight="bold" fill="#ffdd57" text-anchor="middle">🦉 樹洞頂端巢穴</text>
+        `;
+
+        // Fixed target sub-slots markers inside house
+        const numOwls = gameState.totalOwls;
+        for(let i = 0; i < numOwls; i++) {
+            let angle = (i * (2 * Math.PI / numOwls)) - Math.PI/2;
+            let rx = nestCenterX + 26 * Math.cos(angle);
+            let ry = nestCenterY + 26 * Math.sin(angle) + 8;
+            nestLayer.innerHTML += `
+                <circle cx="${rx}" cy="${ry}" r="13" fill="rgba(0,0,0,0.4)" stroke="#ffdd57" stroke-width="1" stroke-dasharray="2,2"/>
+                <text x="${rx}" y="${ry + 3}" font-size="8" fill="#ffda79" text-anchor="middle">位置 ${i+1}</text>
+            `;
+        }
+
+        renderOwls();
+    }
+
+    // High clarity high contrast owl figures drawing routine (Requirement 1)
+    // Avoid small tokens. Give them extra width/height wings contours, cute eyes to separate from background slots.
+    function renderOwls() {
+        const owlsLayer = document.getElementById('owls-tokens-layer');
+        owlsLayer.innerHTML = '';
+
+        let positionCounts = {};
+
+        gameState.owls.forEach((pos, idx) => {
+            let cx, cy;
+            if (pos === 'nest') {
+                let angle = (idx * (2 * Math.PI / gameState.totalOwls)) - Math.PI/2;
+                cx = nestCenterX + 26 * Math.cos(angle);
+                cy = nestCenterY + 26 * Math.sin(angle) + 8;
+            } else {
+                cx = slotCoordinates[pos].x;
+                cy = slotCoordinates[pos].y;
+
+                if (!positionCounts[pos]) positionCounts[pos] = 0;
+                positionCounts[pos]++;
+                if (positionCounts[pos] > 1) {
+                    cx += (positionCounts[pos] - 1) * 6;
+                    cy -= (positionCounts[pos] - 1) * 6;
+                }
+            }
+
+            // Vivid contrasting neon tones for owls separate from board colors
+            const owlPalettes = [
+                { body: '#ffffff', wings: '#3498db', face: '#f39c12' }, // White/Blue owl
+                { body: '#f7f1e3', wings: '#d81b60', face: '#f1c40f' }, // Pinkish owl
+                { body: '#d1ccc0', wings: '#10ac84', face: '#ff9f43' }, // Teal owl
+                { body: '#ffffff', wings: '#8e44ad', face: '#00d2d3' }, // Purple owl
+                { body: '#f5cd79', wings: '#2c3e50', face: '#e66767' }, // Dark owl
+                { body: '#ffffff', wings: '#130cb7', face: '#ff7675' }  // Deep Blue owl
+            ];
+            const p = owlPalettes[idx % owlPalettes.length];
+
+            // Setup highlight glow if a color card is picked to prompt kids where they can click
+            let highlightClass = (gameState.selectedCardIdx !== null && gameState.players[gameState.currentPlayerIdx].hand[gameState.selectedCardIdx] !== 'sun' && pos !== 'nest') ? 'pulse-highlight' : '';
+
+            // Render a much LARGER owl token (Radius 21 > Slot radius 17) overflowing with visible distinct wing structures
+            owlsLayer.innerHTML += `
+                <g id="owl-node-${idx}" class="owl-interactive-group ${highlightClass}" transform="translate(${cx}, ${cy})" onclick="handleOwlClick(${idx}); event.stopPropagation();">
+                    <!-- Drop shadow layer ring background -->
+                    <circle cx="0" cy="0" r="23" fill="none" stroke="#000000" stroke-width="4" opacity="0.3" />
+                    
+                    <!-- Outer Large Ears & Wing Silhouette Contour Base Shapes -->
+                    <path d="M -16,-12 L -8,-22 L 0,-15 L 8,-22 L 16,-12 L 19,5 L 14,19 L -14,19 L -19,5 Z" fill="${p.wings}" stroke="#000000" stroke-width="2.5" />
+                    
+                    <!-- Main Body Belly Oval Ring Center (High Contrast White Core) -->
+                    <ellipse cx="0" cy="2" rx="14" ry="16" fill="${p.body}" stroke="#000000" stroke-width="2" />
+                    
+                    <!-- Left and Right protruding Wings flaps -->
+                    <path d="M -14,-4 Q -22,5 -13,14" fill="none" stroke="#000000" stroke-width="2.5" stroke-linecap="round" />
+                    <path d="M -14,-4 Q -19,5 -13,14" fill="${p.wings}" />
+                    
+                    <path d="M 14,-4 Q 22,5 13,14" fill="none" stroke="#000000" stroke-width="2.5" stroke-linecap="round" />
+                    <path d="M 14,-4 Q 19,5 13,14" fill="${p.wings}" />
+
+                    <!-- Giant Over-emphasized Cartoon Eyes (Easy for kids to pinpoint instantly) -->
+                    <circle cx="-6" cy="-4" r="6" fill="#ffffff" stroke="#000000" stroke-width="1.5" />
+                    <circle cx="-6" cy="-4" r="3.5" fill="#000000" />
+                    <circle cx="-4.5" cy="-5.5" r="1.2" fill="#ffffff" /> <!-- reflective eye dot -->
+                    
+                    <circle cx="6" cy="-4" r="6" fill="#ffffff" stroke="#000000" stroke-width="1.5" />
+                    <circle cx="6" cy="-4" r="3.5" fill="#000000" />
+                    <circle cx="7.5" cy="-5.5" r="1.2" fill="#ffffff" /> <!-- reflective eye dot -->
+                    
+                    <!-- Pointy Orange Beak mouth -->
+                    <polygon points="0,0 -3,-4 3,-4" fill="${p.face}" stroke="#000" stroke-width="0.5" />
+                    <polygon points="0,3 -4,0 4,0" fill="#e67e22" />
+                    
+                    <!-- Cute Chest feather textures -->
+                    <path d="M -4,4 Q -2,7 0,4 M 0,4 Q 2,7 4,4 M -3,8 Q 0,11 3,8" fill="none" stroke="#7f8c8d" stroke-width="1.5" />
+                    
+                    <!-- Little Orange Feet claws at bottom -->
+                    <circle cx="-6" cy="18" r="3" fill="#e67e22" />
+                    <circle cx="6" cy="18" r="3" fill="#e67e22" />
+                    
+                    <!-- Numerical unique Identifier badge Overlay string -->
+                    <circle cx="14" cy="-14" r="8" fill="#ffdd57" stroke="#000" stroke-width="1.5"/>
+                    <text x="14" y="-11" font-size="9" font-weight="bold" fill="#000" text-anchor="middle">${idx + 1}</text>
+                </g>
+            `;
+        });
+    }
+
+    // Dynamic environment lighting controls system linked directly to the sun tracker position (Requirement 4)
+    function applyEnvironmentLighting(sunPos) {
+        const body = document.body;
+        const fireOverlay = document.getElementById('fire-overlay');
+        
+        // Wipe existing states classes
+        body.className = "";
+        fireOverlay.style.display = "none";
+
+        if (sunPos <= 7) {
+            // Stage 1: Night hours (0 - 7 tokens)
+            body.classList.add("sun-stage-normal");
+        } else if (sunPos >= 8 && sunPos <= 9) {
+            // Stage 2: Early morning dawn sky glows (8 - 9 tokens)
+            body.classList.add("sun-stage-dawn");
+        } else if (sunPos >= 10 && sunPos <= 11) {
+            // Stage 3: Bright daylight contrast skies (10 - 11 tokens)
+            body.classList.add("sun-stage-daylight");
+        } else if (sunPos === 12) {
+            // Stage 4: Melting heatwave alert (12 tokens - warning stage before disaster)
+            body.classList.add("sun-stage-melt");
+        } else if (sunPos >= 13) {
+            // Stage 5: Burning flame game over (13 tokens)
+            body.classList.add("sun-stage-fire");
+            fireOverlay.style.display = "block";
+        }
+    }
+
+    function renderSunTrack() {
+        const bar = document.getElementById('sun-track-bar');
+        bar.innerHTML = '';
+        
+        for (let i = 0; i <= gameState.maxSun; i++) {
+            let cellClass = "sun-cell";
+            if (i === 0) cellClass += " start";
+            if (i === gameState.maxSun) cellClass += " end sun-cell-fire-bg";
+            
+            let innerContent = "";
+            if (gameState.sunPosition === i) {
+                innerContent = `<div class="sun-token"></div>`;
+            } else if (i === gameState.maxSun) {
+                innerContent = "🔥";
+            } else if (i === 12) {
+                innerContent = "🥵";
+            } else if (i >= 10) {
+                innerContent = "☀️";
+            } else if (i >= 8) {
+                innerContent = "🌅";
+            } else if (i === 0) {
+                innerContent = "🌑";
+            }
+            
+            bar.innerHTML += `<div class="${cellClass}">${innerContent}</div>`;
+        }
+        
+        // Update context descriptive labels status texts
+        const txt = document.getElementById('sun-status-text');
+        const pos = gameState.sunPosition;
+        
+        applyEnvironmentLighting(pos);
+
+        if (pos >= 13) {
+            txt.innerHTML = `🔥 第 13 格 - 太陽完全升起！森林被烈火包圍！`;
+        } else if (pos === 12) {
+            txt.innerHTML = `🥵 第 12 格 - 溫度極度灼熱！中午快熔化了！剩最後 1 步！`;
+        } else if (pos >= 10) {
+            txt.innerHTML = `☀️ 第 ${pos} / 13 格 - 已成艷陽大白天！時間萬分火急！`;
+        } else if (pos >= 8) {
+            txt.innerHTML = `🌅 第 ${pos} / 13 格 - 清晨曙光破曉，天色開始亮起！`;
+        } else {
+            txt.innerHTML = `🌑 第 ${pos} / 13 格 - 寂靜深夜黑夜中，抓緊時間飛奔。`;
+        }
+    }
+
+    function updateHandsUI() {
+        const container = document.getElementById('players-hands-list');
+        container.innerHTML = '';
+
+        gameState.players.forEach((player, pIdx) => {
+            const isActive = (pIdx === gameState.currentPlayerIdx);
+            let handHtml = '';
+
+            player.hand.forEach((card, cIdx) => {
+                let cardContent = '';
+                let cardClass = 'game-card';
+                
+                if (card === 'sun') {
+                    cardContent = `<div class="card-sun"></div>`;
+                    cardClass += ' color-yellow';
+                } else {
+                    cardContent = `<div class="card-circle color-${card}"></div>`;
+                }
+
+                if (isActive && gameState.selectedCardIdx === cIdx) {
+                    cardClass += ' selected';
+                }
+
+                handHtml += `
+                    <div class="${cardClass}" onclick="selectCard(${pIdx}, ${cIdx})">
+                        ${cardContent}
+                    </div>
+                `;
+            });
+
+            container.innerHTML += `
+                <div class="player-card ${isActive ? 'active' : ''}">
+                    <div class="player-card-header">
+                        <span>👤 ${player.name}</span>
+                        <span class="active-badge">進行中回合</span>
+                    </div>
+                    <div class="cards-row">
+                        ${handHtml}
+                    </div>
+                </div>
+            `;
+        });
+    }
+
+    function startGame() {
+        const count = parseInt(document.getElementById('player-count').value);
+        const owlCount = parseInt(document.getElementById('owl-count').value);
+        
+        gameState.players = [];
+        for (let i = 1; i <= count; i++) {
+            const nameInput = document.getElementById(`player-name-${i}`);
+            gameState.players.push({
+                id: i,
+                name: nameInput ? nameInput.value.trim() : `玩家 ${i}`,
+                hand: []
+            });
+        }
+
+        gameState.totalOwls = owlCount;
+        gameState.deck = buildDeck();
+        gameState.sunPosition = 0;
+        gameState.currentPlayerIdx = 0;
+        gameState.selectedCardIdx = null;
+        gameState.isGameOver = false;
+        gameState.isAnimating = false;
+
+        // Spread out initial placements starting at tiles 0, 1, 2...
+        gameState.owls = [];
+        for (let i = 0; i < owlCount; i++) {
+            gameState.owls.push(i); 
+        }
+
+        // Deal initial hands
+        gameState.players.forEach(player => {
+            player.hand = [];
+            for (let c = 0; c < 3; c++) {
+                if (gameState.deck.length > 0) player.hand.push(gameState.deck.pop());
+            }
+        });
+
+        document.getElementById('setup-screen').style.display = 'none';
+        document.getElementById('game-screen').style.display = 'block';
+
+        document.getElementById('log-content-box').innerHTML = '<div class="log-entry">🚀 遊戲開局成功！大家同一陣線，出發！</div>';
+        addLog(`🦉 任務目標：攜手護送 <b>${owlCount}</b> 隻特大高對比貓頭鷹抵達中央家。`);
+
+        drawBoard();
+        renderSunTrack();
+        checkTurnRules();
+    }
+
+    function checkTurnRules() {
+        const currentPlayer = gameState.players[gameState.currentPlayerIdx];
+        const hasSun = currentPlayer.hand.includes('sun');
+        const actionTxt = document.getElementById('current-action-text');
+        const hintTxt = document.getElementById('current-hint-text');
+
+        if (hasSun) {
+            actionTxt.innerHTML = `📢 輪到 【${currentPlayer.name}】`;
+            hintTxt.innerHTML = `⚠️ 注意：你手上有太陽卡！必須強制打出太陽卡往前推進時間！`;
+            const sunIdx = currentPlayer.hand.indexOf('sun');
+            gameState.selectedCardIdx = sunIdx;
+        } else {
+            actionTxt.innerHTML = `🎲 輪到 【${currentPlayer.name}】`;
+            hintTxt.innerHTML = `請選擇一張色彩卡，再點選具有閃爍黃色外框的貓頭鷹讓牠前進。`;
+            gameState.selectedCardIdx = null;
+        }
+
+        updateHandsUI();
+        renderOwls(); // Refresh owl outlines flash highlights based on card state
+    }
+
+    function selectCard(playerIdx, cardIdx) {
+        if (gameState.isGameOver || gameState.isAnimating) return;
+        if (playerIdx !== gameState.currentPlayerIdx) {
+            alert("目前不是您的回合喔！");
+            return;
+        }
+
+        const player = gameState.players[playerIdx];
+        const hasSun = player.hand.includes('sun');
+        const selectedCard = player.hand[cardIdx];
+
+        if (hasSun && selectedCard !== 'sun') {
+            alert("核心規則強制約束：手牌中若有太陽卡，必須無條件優先打出太陽卡！☀️");
+            return;
+        }
+
+        gameState.selectedCardIdx = cardIdx;
+        updateHandsUI();
+        renderOwls(); // Instantly add flickering yellow indicator highlights to owl tokens
+
+        if (selectedCard === 'sun') {
+            executeSunCardAction();
+        } else {
+            addLog(`🔮 ${player.name} 選擇了 [${COLOR_NAMES[selectedCard]}] 色彩卡，請在地圖上挑選一隻貓頭鷹起飛。`);
+        }
+    }
+
+    function executeSunCardAction() {
+        const player = gameState.players[gameState.currentPlayerIdx];
+        player.hand.splice(gameState.selectedCardIdx, 1);
+        
+        gameState.sunPosition++;
+        addLog(`☀️ ${player.name} 打出了太陽卡！太陽軌道前進一格。目前進度: (${gameState.sunPosition}/${gameState.maxSun})`);
+        
+        renderSunTrack();
+        drawReplacementCard(player);
+
+        if (gameState.sunPosition >= gameState.maxSun) {
+            endGame(false, "🌅 太陽完全升起化為烈火！🔥 還有小貓頭鷹沒來得及回到樹洞而被太陽熔化了... 大家重整旗鼓再試一局吧！");
+            return;
+        }
+
+        nextTurn();
+    }
+
+    // Step-by-Step sequential movement visualization engine (Requirement 2 & Requirement 3)
+    // Instantly tracks exact grid nodes paths, calculating jumps and printing overlay text labels dynamically.
+    function handleOwlClick(owlIdx) {
+        if (gameState.isGameOver || gameState.isAnimating) return;
+        if (gameState.selectedCardIdx === null) {
+            alert("請先從您目前的手牌中點選一張要使用的色彩卡！");
+            return;
+        }
+
+        const player = gameState.players[gameState.currentPlayerIdx];
+        const card = player.hand[gameState.selectedCardIdx];
+        if (card === 'sun') return;
+
+        const startPos = gameState.owls[owlIdx];
+        if (startPos === 'nest') {
+            alert("這隻貓頭鷹已經安全待在巢穴中囉！請移別隻。");
+            return;
+        }
+
+        gameState.isAnimating = true; // Lock controls input
+
+        // Process step by step navigation planning array
+        let animationPath = [];
+        let jumpLocations = []; // Store steps where jumping over a companion owl occurs
+        
+        let inspectPos = startPos + 1;
+        let finalDestination = 'nest';
+
+        // Trace forward loop tile by tile
+        while (inspectPos < totalTrackSlots) {
+            if (trackSequence[inspectPos] === card) {
+                // Found identical matching color tile, let's look if occupied
+                // If it's occupied by another owl token, record jump action sequence
+                let isOccupiedByOther = false;
+                for (let oIdx = 0; oIdx < gameState.owls.length; oIdx++) {
+                    if (oIdx !== owlIdx && gameState.owls[oIdx] === inspectPos) {
+                        isOccupiedByOther = true;
+                    }
+                }
+
+                animationPath.push(inspectPos);
+
+                if (!isOccupiedByOther) {
+                    finalDestination = inspectPos;
+                    break; // Stop loop at this empty color slot
+                } else {
+                    jumpLocations.push(inspectPos); // Log this step as a companion hurdle to leap over!
+                }
+            } else {
+                // Just regular stepping paths passing through
+                animationPath.push(inspectPos);
+            }
+            inspectPos++;
+        }
+
+        if (inspectPos >= totalTrackSlots) {
+            finalDestination = 'nest';
+            animationPath.push('nest');
+        }
+
+        // Trigger Javascript incremental step interval animation (Requirement 2)
+        animateOwlSteps(owlIdx, animationPath, jumpLocations, 0, () => {
+            // Post-animation wrap up
+            gameState.owls[owlIdx] = finalDestination;
+            
+            if (finalDestination === 'nest') {
+                addLog(`🎉 太棒了！【${player.name}】引導貓頭鷹平安抵達中央樹洞家！`);
+            } else {
+                addLog(`🦉 移動完成！貓頭鷹順利降落在第 ${finalDestination + 1} 格 (${COLOR_NAMES[card]})。`);
+            }
+
+            // Pay card token cost
+            player.hand.splice(gameState.selectedCardIdx, 1);
+            drawReplacementCard(player);
+
+            // Victory check
+            const allHome = gameState.owls.every(pos => pos === 'nest');
+            if (allHome) {
+                endGame(true, "🏆 完美的團隊默契！在太陽完全升起化為火焰之前，所有的小貓頭鷹都毫髮無傷地安全回到家囉！你們贏得了解救大勝利！🦉✨");
+                return;
+            }
+
+            gameState.isAnimating = false;
+            nextTurn();
+        });
+    }
+
+    function handleSlotClick(slotIdx) {
+        // Map track clicks to any resting owl
+        const foundOwlIdx = gameState.owls.indexOf(slotIdx);
+        if (foundOwlIdx !== -1) {
+            handleOwlClick(foundOwlIdx);
+        }
+    }
+
+    // Interval animation implementation driving the visual path progression framework (Requirement 2)
+    function animateOwlSteps(owlIdx, pathArray, jumpLocations, pathIdx, callback) {
+        if (pathIdx >= pathArray.length) {
+            callback();
+            return;
+        }
+
+        const currentStepNode = pathArray[pathIdx];
+        let targetX, targetY;
+
+        if (currentStepNode === 'nest') {
+            let angle = (owlIdx * (2 * Math.PI / gameState.totalOwls)) - Math.PI/2;
+            targetX = nestCenterX + 26 * Math.cos(angle);
+            targetY = nestCenterY + 26 * Math.sin(angle) + 8;
+        } else {
+            targetX = slotCoordinates[currentStepNode].x;
+            targetY = slotCoordinates[currentStepNode].y;
+        }
+
+        // Fetch corresponding DOM group SVG object node
+        const owlElement = document.getElementById(`owl-node-${owlIdx}`);
+        if (owlElement) {
+            owlElement.setAttribute("transform", `translate(${targetX}, ${targetY})`);
+            
+            // Check Requirement 3: If this particular step tile matches a recorded jump location, spawn "飛越!" text pop animation
+            if (currentStepNode !== 'nest' && jumpLocations.includes(currentStepNode)) {
+                triggerJumpFX(targetX, targetY);
+            }
+        }
+
+        // 120ms delays between steps gives an easily traceable stepping pace for kids
+        setTimeout(() => {
+            animateOwlSteps(owlIdx, pathArray, jumpLocations, pathIdx + 1, callback);
+        }, 120);
+    }
+
+    // Dynamic Floating visual "飛越!" tag effect generation (Requirement 3)
+    function triggerJumpFX(x, y) {
+        const fxLayer = document.getElementById('fx-layer');
+        const textElement = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        textElement.setAttribute("x", x);
+        textElement.setAttribute("y", y);
+        textElement.setAttribute("class", "jump-text-pop");
+        textElement.textContent = "⚡ 飛越！";
+        
+        fxLayer.appendChild(textElement);
+        
+        // Auto clean memory elements
+        setTimeout(() => {
+            if(textElement.parentNode) {
+                textElement.parentNode.removeChild(textElement);
+            }
+        }, 1200);
+    }
+
+    function drawReplacementCard(player) {
+        if (gameState.deck.length > 0) {
+            player.hand.push(gameState.deck.pop());
+        } else {
+            addLog("ℹ️ 抽牌堆已空，將由手牌中的剩餘物資合力拼搏到底！");
+        }
+    }
+
+    function nextTurn() {
+        gameState.selectedCardIdx = null;
+        gameState.currentPlayerIdx = (gameState.currentPlayerIdx + 1) % gameState.players.length;
+        checkTurnRules();
+    }
+
+    function endGame(isWin, message) {
+        gameState.isGameOver = true;
+        const modal = document.getElementById('end-modal');
+        const title = document.getElementById('modal-title-element');
+        const body = document.getElementById('modal-body-element');
+
+        if (isWin) {
+            title.innerHTML = "🏆 解救成功！合作大勝利！";
+            title.className = "modal-title win";
+        } else {
+            title.innerHTML = "🌅 天亮了！挑戰失敗";
+            title.className = "modal-title lose";
+            applyEnvironmentLighting(13); // Force final fire rendering
+        }
+
+        body.innerHTML = message;
+        modal.style.display = 'flex';
+    }
+
+    function resetToSetup() {
+        document.getElementById('end-modal').style.display = 'none';
+        document.getElementById('game-screen').style.display = 'none';
+        document.getElementById('setup-screen').style.display = 'block';
+        document.body.className = "sun-stage-normal";
+    }
+</script>
+
+</body>
+</html>

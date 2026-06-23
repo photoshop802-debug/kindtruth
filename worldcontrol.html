@@ -1,0 +1,857 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>天下鳴動 - 經典足輕完全還原版</title>
+    <style>
+        :root {
+            --bg-color: #1a1c1e;
+            --panel-color: #262930;
+            --text-color: #f5f0e6;
+            --accent-color: #e74c3c;
+            --gold-color: #f1c40f;
+        }
+        body {
+            font-family: 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+            background-color: var(--bg-color);
+            margin: 0;
+            padding: 15px;
+            color: var(--text-color);
+            user-select: none;
+        }
+        h1, h2, h3 { text-align: center; color: var(--gold-color); margin: 5px 0; text-shadow: 2px 2px 4px #000; }
+        
+        .game-container {
+            display: none;
+            grid-template-columns: 1fr 460px;
+            gap: 20px;
+            max-width: 1600px;
+            margin: 0 auto;
+            align-items: start;
+        }
+        
+        .map-area {
+            background: #14191e;
+            border: 3px solid #4a5568;
+            border-radius: 12px;
+            position: relative;
+            box-shadow: inset 0 0 40px rgba(0,0,0,0.85);
+            padding: 10px;
+            display: flex;
+            justify-content: center;
+        }
+        #mapCanvas { background: #1e252b; border-radius: 8px; }
+        
+        .sidebar {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            position: sticky;
+            top: 15px;
+            max-height: 95vh;
+            overflow-y: auto;
+            padding-right: 5px;
+        }
+        .sidebar::-webkit-scrollbar { width: 6px; }
+        .sidebar::-webkit-scrollbar-thumb { background: #4a5568; border-radius: 3px; }
+
+        .panel {
+            background: var(--panel-color);
+            border: 2px solid #3a414c;
+            border-radius: 8px;
+            padding: 14px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.6);
+        }
+        
+        .reference-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 8px 0;
+            background: rgba(0,0,0,0.3);
+            border-radius: 6px;
+            overflow: hidden;
+            font-size: 12px;
+        }
+        .reference-table th, .reference-table td {
+            border: 1px solid #3a414c;
+            padding: 6px;
+            text-align: center;
+        }
+        .reference-table th { background: #2c323b; color: var(--gold-color); }
+
+        .player-tag { display: inline-block; padding: 4px 12px; border-radius: 4px; font-weight: bold; color: white; text-shadow: 1px 1px 2px #000; box-shadow: 0 2px 4px rgba(0,0,0,0.3); }
+        .katana-badge { display: inline-block; background: linear-gradient(135deg, #b8860b, #ffd700); color: #000; padding: 2px 6px; border-radius: 4px; font-size: 11px; font-weight: bold; margin-left: 5px; border: 1px solid #fff; box-shadow: 1px 1px 3px rgba(0,0,0,0.5); }
+
+        .tactics-container { display: flex; gap: 8px; margin-top: 8px; justify-content: center; }
+        .tactic-card {
+            flex: 1; background: #3c2f2f; border: 1px solid var(--accent-color); border-radius: 5px; padding: 6px; font-size: 11px; cursor: pointer; text-align: center; color: #f5f0e6; transition: all 0.2s;
+        }
+        .tactic-card:hover:not(.used) { background: #5c3f3f; border-color: var(--gold-color); transform: translateY(-2px); }
+        .tactic-card.used { background: #1a1a1a !important; border-color: #444 !important; color: #666 !important; text-decoration: line-through; cursor: not-allowed; transform: none; }
+        .tactic-card.active-now { background: var(--accent-color); border-color: var(--gold-color); box-shadow: 0 0 10px var(--gold-color); }
+
+        .dice-area { display: flex; justify-content: center; gap: 20px; margin: 12px 0; }
+        .ui-dice {
+            width: 68px; height: 68px; background: #ffffff; border-radius: 10px;
+            box-shadow: 3px 5px 10px rgba(0,0,0,0.5); cursor: pointer;
+            position: relative; border: 3px solid #ccc; box-sizing: border-box;
+            transition: transform 0.15s, border-color 0.15s;
+        }
+        .ui-dice.selected {
+            border-color: var(--gold-color); transform: scale(1.1) translateY(-4px); box-shadow: 0 0 15px var(--gold-color);
+        }
+        
+        .dot { position: absolute; width: 12px; height: 12px; background: #222; border-radius: 50%; transform: translate(-50%, -50%); }
+        .dot.red-core { background: var(--accent-color); width: 22px; height: 22px; } 
+        
+        .p-top-left { top: 25%; left: 25%; }   .p-top-right { top: 25%; left: 75%; }
+        .p-center { top: 50%; left: 50%; }
+        .p-bottom-left { top: 75%; left: 25%; } .p-bottom-right { top: 75%; left: 75%; }
+        .p-mid-left { top: 50%; left: 25%; }    .p-mid-right { top: 50%; left: 75%; }
+
+        .dice-btn-row { display: flex; gap: 8px; margin-top: 10px; }
+        .combination-preview { text-align: center; font-size: 15px; margin: 8px 0; min-height: 45px; font-weight: bold; color: #ffb74d; background: rgba(0,0,0,0.4); padding: 8px; border-radius: 4px; border: 1px solid #3a414c; line-height: 1.5; }
+        .log-box { height: 120px; overflow-y: auto; background: #111; color: #5cb85c; font-family: monospace; padding: 8px; font-size: 12px; border-radius: 6px; line-height: 1.4; border: 1px solid #333; }
+        
+        .battle-control-panel { display: none; background: #322220; border: 3px solid var(--accent-color); box-shadow: 0 0 25px rgba(231,76,60,0.4); }
+        .battle-info-card { background: rgba(0,0,0,0.5); padding: 12px; border-radius: 6px; margin: 8px 0; border: 1px solid #4f5560; font-size: 14px; line-height: 1.5; }
+        .chain-choice-box { display: none; background: #e67e22; color: #fff; padding: 12px; border-radius: 6px; margin-top: 8px; font-weight: bold; text-align: center; box-shadow: 0 4px 10px rgba(0,0,0,0.4); }
+        
+        .setup-screen {
+            max-width: 550px; margin: 40px auto; background: var(--panel-color); padding: 25px; border-radius: 12px; box-shadow: 0 8px 25px rgba(0,0,0,0.7); border: 3px solid var(--gold-color);
+        }
+        .form-group { margin-bottom: 12px; }
+        .form-group label { display: block; margin-bottom: 5px; font-weight: bold; }
+        .form-group input, .form-group select {
+            width: 100%; padding: 10px; box-sizing: border-box; background: #313742; color: #fff; border: 1px solid #4a5568; border-radius: 6px;
+        }
+        button {
+            background: #27ae60; color: white; border: none; padding: 12px; border-radius: 6px; font-size: 16px; font-weight: bold; cursor: pointer; width: 100%; box-shadow: 0 4px 0 #1e8449; transition: all 0.1s;
+        }
+        button:active { transform: translateY(2px); box-shadow: 0 2px 0 #1e8449; }
+        button:disabled { background: #4a5568 !important; box-shadow: none !important; color: #888; cursor: not-allowed; transform: none !important; }
+    </style>
+</head>
+<body>
+
+    <div class="setup-screen" id="setupScreen">
+        <h2>⚔️ 天下鳴動：經典足輕重裝體 ⚔️</h2>
+        <p style="text-align:center; font-size:13px; color:#a0aab2; margin-bottom: 20px;">—— 已完美還原經典足輕小人外觀與傳統骰點字樣提示 ——</p>
+        
+        <div class="form-group">
+            <label for="mapThemeSelect" style="color:var(--gold-color);">🗺️ 選擇戰場地名主題</label>
+            <select id="mapThemeSelect">
+                <option value="taiwan" selected>臺灣地理版 (包含六都與各大城市)</option>
+                <option value="world">世界大國版 (全球國家隨機抽選)</option>
+                <option value="japan">日本歷史版 (經典戰國古風版)</option>
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label for="playerCount">選擇參戰勢力人數</label>
+            <select id="playerCount" onchange="setupPlayerInputs()">
+                <option value="2">2 人對決 (每人 16 兵力)</option>
+                <option value="3" selected>3 雄割據 (每人 16 兵力)</option>
+                <option value="4">4 國群起 (每人 16 兵力)</option>
+            </select>
+        </div>
+        <div id="playerNamesContainer"></div>
+        <button onclick="startGame()">點兵築城，全面開戰！</button>
+    </div>
+
+    <div class="game-container" id="gameContainer">
+        <div class="map-area">
+            <canvas id="mapCanvas" width="1050" height="820"></canvas>
+        </div>
+
+        <div class="sidebar">
+            <div class="panel">
+                <h3 style="color: #64b5f6; font-size: 14px; margin-bottom: 5px;">📋 兵力調遣對照表</h3>
+                <table class="reference-table">
+                    <tr>
+                        <th>第三顆骰子點數</th>
+                        <td>🎲 1 或 2</td>
+                        <td>🎲 3 或 4</td>
+                        <td>🎲 5 或 6</td>
+                    </tr>
+                    <tr>
+                        <th>派遣士兵數量</th>
+                        <td style="font-weight:bold; color:#ffb74d;">1 名士兵</td>
+                        <td style="font-weight:bold; color:#ffb74d;">2 名士兵</td>
+                        <td style="font-weight:bold; color:#ffb74d;">3 名士兵</td>
+                    </tr>
+                </table>
+            </div>
+
+            <div class="panel" id="tacticsPanel">
+                <h3 style="color: #ff7675;">📜 勢力專屬戰術卡 (每張限用一次)</h3>
+                <div id="currentTacticsUI" class="tactics-container"></div>
+            </div>
+
+            <div class="panel" id="actionPanel">
+                <h3>🎲 行動布陣階段</h3>
+                <div class="dice-area" id="diceArea">
+                    <div class="ui-dice" id="dice0" onclick="toggleDice(0)"></div>
+                    <div class="ui-dice" id="dice1" onclick="toggleDice(1)"></div>
+                    <div class="ui-dice" id="dice2" onclick="toggleDice(2)"></div>
+                </div>
+                
+                <div class="dice-btn-row">
+                    <button id="rollBtn" onclick="rollDice()" style="flex: 1.2;">振臂擲骰</button>
+                    <button id="rerollBtn" onclick="rerollAll()" style="flex: 1; background:#d35400; box-shadow:0 4px 0 #a04000;" disabled>全數重擲</button>
+                    <button id="confirmActionBtn" onclick="executePlacement()" style="flex: 1.5;" disabled>確認調兵遣將</button>
+                </div>
+                
+                <div class="combination-preview" id="combPreview">等待擲骰...</div>
+            </div>
+
+            <div class="panel">
+                <h3>📊 即時戰況與軍略順位</h3>
+                <div id="turnIndicator" style="text-align:center; font-size:16px; font-weight:bold; margin:5px 0;"></div>
+                <div id="playerStatus" style="font-size:13px; line-height: 1.6;"></div>
+            </div>
+
+            <div class="panel battle-control-panel" id="battleControlPanel">
+                <h3>🏮 依序合戰結算中 🏮</h3>
+                <div id="battleCurrentFocus" style="font-size: 18px; font-weight: bold; color: var(--gold-color); text-align: center; margin: 3px 0;"></div>
+                <div class="battle-info-card" id="battleInfoCard"></div>
+                
+                <div class="chain-choice-box" id="chainChoiceBox">
+                    <p id="chainPromptText">觸發連鎖！贏家可從場外調派援軍進行空降支援！</p>
+                    <div style="display: flex; gap: 8px; margin-top: 8px; padding: 5px;">
+                        <select id="chainTargetSelect" style="flex:1; padding: 6px; font-weight: bold; background:#222; color:#fff; border-radius:4px; border:1px solid #555;"></select>
+                        <button id="chainConfirmBtn" onclick="respondChain(true)" style="flex:1; background: #27ae60; box-shadow: 0 3px 0 #1e8449; padding: 6px; font-size:13px;">投放援軍(最大2兵)</button>
+                        <button onclick="respondChain(false)" style="flex:1; background: #c0392b; box-shadow: 0 3px 0 #962d22; padding: 6px; font-size:13px;">放棄</button>
+                    </div>
+                </div>
+                <button id="nextBattleStepBtn" onclick="advanceBattleStep()" style="background:#2980b9; box-shadow:0 4px 0 #1f618d; margin-top:10px;">推進至下一區結算</button>
+            </div>
+
+            <div class="panel">
+                <h3>歷史軍情日誌</h3>
+                <div class="log-box" id="logBox"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const pColors = ['#ff3b30', '#007aff', '#f39c12', '#2ecc71']; 
+        const pTextColors = ['#fff', '#fff', '#fff', '#fff'];
+        const kIcons = ["⚔️ 征夷大將軍", "🗡️ 先鋒大名", "🛡️ 旗本武士", "🏹 足輕大將"];
+        let players = [];
+        let currentPlayerIdx = 0;
+        let gameState = 'SETUP'; 
+        let diceValues = [1, 1, 1];
+        let selectedDiceIndices = []; 
+        let finishedOrder = []; 
+        let currentBattleId = 1; 
+        let currentChainContext = null; 
+        let activeAnimations = [];
+        let hasRerolledThisTurn = false;
+
+        const ALL_TACTICS = [
+            { id: 't1', name: '【急行軍】', desc: '本回合結算兵力直接額外 +1 員。', used: false },
+            { id: 't2', name: '【影武者】', desc: '本回合可以任意調配骰子。', used: false },
+            { id: 't3', name: '【伏兵】', desc: '不看骰子，直接在隨機一個城池偷塞 1 兵。', used: false }
+        ];
+        let activeTacticEffect = null; 
+
+        let castleNames = []; 
+        let provinces = {};
+        const PROV_ADJACENCY = {
+            2: [4, 5, 7], 3: [4, 5, 10], 4: [2, 3, 9], 5: [2, 3, 10, 11],
+            6: [10, 11], 7: [2, 8, 12], 8: [7, 9], 9: [4, 8],
+            10: [3, 4, 5, 6, 11], 11: [5, 6, 10], 12: [7]
+        };
+        const PROV_POS = {
+            2: {x: 460, y: 520},  3: {x: 670, y: 460},  4: {x: 520, y: 340},  5: {x: 750, y: 640},
+            6: {x: 880, y: 130},  7: {x: 260, y: 410},  8: {x: 160, y: 220},  9: {x: 340, y: 250},
+            10: {x: 840, y: 340}, 11: {x: 950, y: 470}, 12: {x: 90, y: 610}
+        };
+
+        const JAPAN_THEME = ["首里城", "清洲城", "稻葉山城", "姬路城", "小田原城", "五稜郭", "岡豐城", "臼杵城", "熊本城", "春日山城", "仙台城"];
+        const TAIWAN_THEME = ["臺北市", "新北市", "桃園市", "臺中市", "臺南市", "高雄市", "基隆市", "新竹市", "彰化縣", "嘉義市", "屏東縣"];
+        const WORLD_POOL = ["美國", "英國", "法國", "德國", "加拿大", "日本", "韓國", "澳洲", "新加坡", "義大利", "西班牙"];
+
+        function setupPlayerInputs() {
+            const count = parseInt(document.getElementById('playerCount').value);
+            const container = document.getElementById('playerNamesContainer');
+            container.innerHTML = '';
+            const defaultNames = ["織田家", "武田軍", "上杉盟", "北條氏"];
+            for (let i = 0; i < count; i++) {
+                container.innerHTML += `
+                    <div class="form-group">
+                        <label style="color:${pColors[i]}; text-shadow:1px 1px 1px #000;">● 玩家 ${i+1} 勢力名稱</label>
+                        <input type="text" id="pName${i}" value="${defaultNames[i]}">
+                    </div>
+                `;
+            }
+        }
+        setupPlayerInputs();
+
+        function startGame() {
+            const count = parseInt(document.getElementById('playerCount').value);
+            const selectedTheme = document.getElementById('mapThemeSelect').value;
+
+            if (selectedTheme === 'taiwan') castleNames = [...TAIWAN_THEME];
+            else if (selectedTheme === 'world') castleNames = [...WORLD_POOL];
+            else castleNames = [...JAPAN_THEME];
+
+            players = []; finishedOrder = [];
+            
+            let initialKatana = [];
+            for(let i=1; i<=count; i++) initialKatana.push(i);
+            initialKatana.sort(() => Math.random() - 0.5);
+
+            for (let i = 0; i < count; i++) {
+                players.push({
+                    id: i,
+                    name: document.getElementById(`pName${i}`).value || `玩家 ${i+1}`,
+                    color: pColors[i],
+                    textColor: pTextColors[i],
+                    reserve: 16, 
+                    score: 0, 
+                    katanaRank: initialKatana[i], 
+                    tactics: JSON.parse(JSON.stringify(ALL_TACTICS)) 
+                });
+            }
+
+            let scores = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+            scores.sort(() => Math.random() - 0.5);
+            
+            let nameIdx = 0;
+            provinces = {}; 
+            for(let id = 2; id <= 12; id++) {
+                let 大名分 = scores[id-2];
+                let 小名分 = Math.ceil(大名分 / 2); 
+                
+                provinces[id] = {
+                    id: id,
+                    name: castleNames[nameIdx++],
+                    score: 大名分, 
+                    minorScore: 小名分,
+                    cubes: {},
+                    winnerId: null,
+                    secondId: null
+                };
+                players.forEach(p => provinces[id].cubes[p.id] = 0);
+            }
+
+            document.getElementById('setupScreen').style.display = 'none';
+            document.getElementById('gameContainer').style.display = 'grid';
+            
+            currentPlayerIdx = 0;
+            gameState = 'ROLL';
+            log("🏮 天下鳴動・足輕重裝戰役正式打響！");
+            updateUI();
+            renderLoop(); 
+        }
+
+        function log(msg) {
+            const box = document.getElementById('logBox');
+            box.innerHTML = `<div>${msg}</div>` + box.innerHTML;
+        }
+
+        function updateUI() {
+            if (gameState === 'END') return;
+            const p = players[currentPlayerIdx];
+            document.getElementById('turnIndicator').innerHTML = `<span class="player-tag" style="background:${p.color}; color:${p.textColor}">${p.name}</span> 的布陣回合`;
+            
+            const tacticsContainer = document.getElementById('currentTacticsUI');
+            tacticsContainer.innerHTML = '';
+            p.tactics.forEach((tac, tIdx) => {
+                let classStr = 'tactic-card';
+                if(tac.used) classStr += ' used';
+                if(activeTacticEffect === tac.id) classStr += ' active-now';
+                tacticsContainer.innerHTML += `<div class="${classStr}" onclick="clickTacticCard(${tIdx})" title="${tac.desc}">${tac.name}<br><span style="font-size:9px; color:#aaa;">${tac.desc}</span></div>`;
+            });
+
+            let statusHtml = "<strong>目前全軍兵力與武士刀順位：</strong><br>";
+            players.forEach(pl => {
+                let katanaName = kIcons[pl.katanaRank - 1] || "⚔️ 武士";
+                statusHtml += `● <span style="color:${pl.color}; background:#000; padding:0 5px; border-radius:3px; font-weight:bold;">●</span> ${pl.name}: 剩餘兵力 <strong>${pl.reserve}</strong> | <span class="katana-badge">${katanaName} (${pl.katanaRank}位)</span><br>`;
+            });
+            document.getElementById('playerStatus').innerHTML = statusHtml;
+
+            if (gameState === 'ROLL') {
+                document.getElementById('rollBtn').disabled = false;
+                document.getElementById('rerollBtn').disabled = true;
+                document.getElementById('confirmActionBtn').disabled = true;
+                renderUIDice('dice0', '?'); renderUIDice('dice1', '?'); renderUIDice('dice2', '?');
+                document.getElementById('combPreview').innerText = "請振臂擲骰！";
+                hasRerolledThisTurn = false;
+            }
+        }
+
+        function clickTacticCard(tIdx) {
+            if (gameState !== 'CHOOSE' && gameState !== 'ROLL') return;
+            const p = players[currentPlayerIdx];
+            const tac = p.tactics[tIdx];
+            if(tac.used) return;
+
+            if (tac.id === 't3') { 
+                tac.used = true;
+                let randomTargetId = Math.floor(Math.random() * 11) + 2; 
+                let spawn = Math.min(1, p.reserve);
+                provinces[randomTargetId].cubes[p.id] += spawn;
+                p.reserve -= spawn;
+                log(`🎭 ${p.name} 使用了 ${tac.name}，往 🎲 ${randomTargetId}號區 潛伏增派了 1 兵！`);
+                checkAndClaimKatana(p);
+                activeTacticEffect = null;
+                nextTurn();
+                return;
+            }
+
+            if (gameState !== 'CHOOSE') {
+                alert("請先完成擲骰後，再決定是否使用戰術卡！");
+                return;
+            }
+
+            if (tac.id === 't1') { 
+                tac.used = true;
+                activeTacticEffect = 't1';
+                log(`⚡ ${p.name} 發動 ${tac.name}，本回合派遣士兵數額外 +1！`);
+                reCalcComboPreview();
+            }
+            updateUI();
+        }
+
+        function renderUIDice(elementId, value) {
+            const el = document.getElementById(elementId);
+            if (!el) return;
+            el.innerHTML = ''; el.className = 'ui-dice'; 
+            if (value === '?' || value === undefined) {
+                el.innerHTML = '<div style="text-align:center; line-height:62px; font-size:26px; color:#aaa; font-weight:bold;">?</div>';
+                return;
+            }
+            let dotsHtml = '';
+            if (value === 1) dotsHtml += `<div class="dot red-core p-center"></div>`;
+            else if (value === 2) dotsHtml += `<div class="dot p-top-left"></div><div class="dot p-bottom-right"></div>`;
+            else if (value === 3) dotsHtml += `<div class="dot p-top-left"></div><div class="dot p-center"></div><div class="dot p-bottom-right"></div>`;
+            else if (value === 4) dotsHtml += `<div class="dot p-top-left"></div><div class="dot p-top-right"></div><div class="dot p-bottom-left"></div><div class="dot p-bottom-right"></div>`;
+            else if (value === 5) dotsHtml += `<div class="dot p-top-left"></div><div class="dot p-top-right"></div><div class="dot p-center"></div><div class="dot p-bottom-left"></div><div class="dot p-bottom-right"></div>`;
+            else if (value === 6) dotsHtml += `<div class="dot p-top-left"></div><div class="dot p-top-right"></div><div class="dot p-mid-left"></div><div class="dot p-mid-right"></div><div class="dot p-bottom-left"></div><div class="dot p-bottom-right"></div>`;
+            el.innerHTML = dotsHtml;
+        }
+
+        function rollDice() {
+            diceValues = [Math.floor(Math.random()*6)+1, Math.floor(Math.random()*6)+1, Math.floor(Math.random()*6)+1];
+            selectedDiceIndices = [];
+            for(let i=0; i<3; i++) document.getElementById(`dice${i}`).classList.remove('selected');
+
+            renderUIDice('dice0', diceValues[0]);
+            renderUIDice('dice1', diceValues[1]);
+            renderUIDice('dice2', diceValues[2]);
+            
+            gameState = 'CHOOSE';
+            activeTacticEffect = null;
+            document.getElementById('rollBtn').disabled = true;
+            document.getElementById('rerollBtn').disabled = hasRerolledThisTurn;
+            document.getElementById('combPreview').innerText = "請挑選 2 顆骰子結合為戰區編號";
+            updateUI();
+        }
+
+        function rerollAll() {
+            diceValues = [Math.floor(Math.random()*6)+1, Math.floor(Math.random()*6)+1, Math.floor(Math.random()*6)+1];
+            selectedDiceIndices = [];
+            for(let i=0; i<3; i++) document.getElementById(`dice${i}`).classList.remove('selected');
+            renderUIDice('dice0', diceValues[0]);
+            renderUIDice('dice1', diceValues[1]);
+            renderUIDice('dice2', diceValues[2]);
+            hasRerolledThisTurn = true;
+            document.getElementById('rerollBtn').disabled = true;
+            document.getElementById('combPreview').innerText = "已消耗免費重擲！請重新挑選組合";
+        }
+
+        function toggleDice(idx) {
+            if (gameState !== 'CHOOSE') return;
+            const pos = selectedDiceIndices.indexOf(idx);
+            if (pos > -1) {
+                selectedDiceIndices.splice(pos, 1);
+                document.getElementById(`dice${idx}`).classList.remove('selected');
+            } else {
+                if (selectedDiceIndices.length === 2) {
+                    const oldestIdx = selectedDiceIndices.shift();
+                    document.getElementById(`dice${oldestIdx}`).classList.remove('selected');
+                }
+                selectedDiceIndices.push(idx);
+                document.getElementById(`dice${idx}`).classList.add('selected');
+            }
+            reCalcComboPreview();
+        }
+
+        // 精準還原提示字樣 (依據 image_ee1565.png)
+        function reCalcComboPreview() {
+            const combo = getDiceCombination();
+            if (combo) {
+                document.getElementById('combPreview').innerHTML = `
+                    進攻目標：🎲 ${combo.targetProv}號區 (${provinces[combo.targetProv].name})<br>
+                    <span style="color:#ffb74d;">剩餘骰點 [ ${combo.leftoverPoints} 點 ] ➔ </span><span style="color:#2ecc71;">增援兵力：${combo.spawnCubes} 名士兵</span>
+                `;
+                document.getElementById('confirmActionBtn').disabled = false;
+            } else {
+                document.getElementById('combPreview').innerText = "請選取 2 顆骰子組成進攻編號";
+                document.getElementById('confirmActionBtn').disabled = true;
+            }
+        }
+
+        function getDiceCombination() {
+            if (selectedDiceIndices.length !== 2) return null;
+            const idx1 = selectedDiceIndices[0];
+            const idx2 = selectedDiceIndices[1];
+            const targetProv = diceValues[idx1] + diceValues[idx2];
+            
+            let unselectedIndex = [0, 1, 2].find(i => i !== idx1 && i !== idx2);
+            const armyDiceVal = diceValues[unselectedIndex];
+            
+            let spawnCubes = (armyDiceVal >= 5) ? 3 : (armyDiceVal >= 3 ? 2 : 1);
+            if (activeTacticEffect === 't1') {
+                spawnCubes += 1; 
+            }
+            return { targetProv: targetProv, spawnCubes: spawnCubes, leftoverPoints: armyDiceVal };
+        }
+
+        function executePlacement() {
+            const combo = getDiceCombination();
+            if (!combo) return;
+
+            const p = players[currentPlayerIdx];
+            let actualSpawn = Math.min(combo.spawnCubes, p.reserve);
+            provinces[combo.targetProv].cubes[p.id] += actualSpawn;
+            p.reserve -= actualSpawn;
+
+            log(`⚔️ ${p.name} 往 🎲 ${combo.targetProv}號區 (${provinces[combo.targetProv].name}) 派遣了 ${actualSpawn} 兵力。`);
+            
+            checkAndClaimKatana(p);
+
+            selectedDiceIndices = [];
+            for(let i=0; i<3; i++) document.getElementById(`dice${i}`).classList.remove('selected');
+            activeTacticEffect = null;
+
+            nextTurn();
+        }
+
+        function checkAndClaimKatana(p) {
+            if (p.reserve <= 0 && !finishedOrder.includes(p.id)) {
+                finishedOrder.push(p.id);
+                let assignedRank = finishedOrder.length; 
+                p.katanaRank = assignedRank;
+                log(`🗡️ 軍報！[ ${p.name} ] 率先完成全軍布陣！奪得武士刀軍略第 ${assignedRank} 順位！`);
+            }
+        }
+
+        function nextTurn() {
+            const allFinished = players.every(pl => pl.reserve <= 0);
+            if (allFinished) {
+                initiateInteractiveBattlePhase();
+                return;
+            }
+            do {
+                currentPlayerIdx = (currentPlayerIdx + 1) % players.length;
+            } while (players[currentPlayerIdx].reserve <= 0);
+
+            gameState = 'ROLL';
+            updateUI();
+        }
+
+        function initiateInteractiveBattlePhase() {
+            gameState = 'END';
+            document.getElementById('actionPanel').style.display = 'none';
+            document.getElementById('tacticsPanel').style.display = 'none';
+            document.getElementById('battleControlPanel').style.display = 'block';
+            
+            currentBattleId = 1; 
+            players.forEach(p => p.score = 0);
+            log("🏮 所有勢力布陣完畢！進入依序合戰決算期！");
+            advanceBattleStep();
+        }
+
+        function advanceBattleStep() {
+            currentBattleId++;
+            if (currentBattleId > 12) {
+                finishGameAndShowWinner();
+                return;
+            }
+
+            let prov = provinces[currentBattleId];
+            document.getElementById('battleCurrentFocus').innerText = `正在決算：🎲 ${prov.id}號區 - ${prov.name}`;
+
+            let cubeCounts = prov.cubes;
+            let activeContenders = players.filter(p => cubeCounts[p.id] > 0);
+
+            if (activeContenders.length === 0) {
+                document.getElementById('battleInfoCard').innerHTML = `<div style="color:#aaa; text-align:center;"><b>[🎲 ${prov.id}區 - ${prov.name}]</b><br>此地無任何駐軍，直接跳過。</div>`;
+                document.getElementById('chainChoiceBox').style.display = 'none';
+                document.getElementById('nextBattleStepBtn').disabled = false;
+                return;
+            }
+
+            activeContenders.sort((a, b) => {
+                if (cubeCounts[b.id] !== cubeCounts[a.id]) {
+                    return cubeCounts[b.id] - cubeCounts[a.id];
+                }
+                return a.katanaRank - b.katanaRank; 
+            });
+
+            let winner = activeContenders[0];
+            let secondPlace = activeContenders[1] || null;
+
+            prov.winnerId = winner.id;
+            winner.score += prov.score;
+            let detailMsg = `👑 <b>第一名（大名）</b>：[${winner.name}] 以 ${cubeCounts[winner.id]} 兵力奪得 <b>${prov.score}分</b>大名圓片。`;
+
+            if (secondPlace) {
+                prov.secondId = secondPlace.id;
+                secondPlace.score += prov.minorScore;
+                detailMsg += `<br>🥈 <b>第二名（小名）</b>：[${secondPlace.name}] 以 ${cubeCounts[secondPlace.id]} 兵力奪得 <b>${prov.minorScore}分</b>小名圓片。`;
+            }
+
+            updateLiveScorePanel();
+
+            let cardHtml = `<div style="font-size:14px; line-height:1.6;">${detailMsg}</div>`;
+
+            let adjacents = PROV_ADJACENCY[prov.id] || [];
+            let validChainTargets = adjacents.filter(adjId => adjId > prov.id && provinces[adjId].cubes[winner.id] > 0);
+
+            if (validChainTargets.length > 0) {
+                cardHtml += `<div style="color:#ffeb3b; margin-top:8px; font-weight:bold;">🔥 鳴動連鎖爆發！[${winner.name}] 可從場外調遣最多 2 名空降兵力進駐高編號鄰區！</div>`;
+                document.getElementById('battleInfoCard').innerHTML = cardHtml;
+
+                currentChainContext = { winner: winner, targets: validChainTargets, originId: prov.id };
+                triggerChainDecisionUI();
+            } else {
+                cardHtml += `<div style="color:#aaa; margin-top:8px; font-size:12px;">ℹ️ 本區無符合連鎖條件之高編號相鄰防線。</div>`;
+                document.getElementById('battleInfoCard').innerHTML = cardHtml;
+                document.getElementById('chainChoiceBox').style.display = 'none';
+                document.getElementById('nextBattleStepBtn').disabled = false;
+            }
+        }
+
+        function triggerChainDecisionUI() {
+            document.getElementById('nextBattleStepBtn').disabled = true; 
+            const box = document.getElementById('chainChoiceBox');
+            const select = document.getElementById('chainTargetSelect');
+            const btn = document.getElementById('chainConfirmBtn');
+            const context = currentChainContext;
+
+            select.innerHTML = '';
+            context.targets.forEach(tId => {
+                select.innerHTML += `<option value="${tId}">🎲 ${tId}號區 (${provinces[tId].name})</option>`;
+            });
+
+            btn.innerText = `投放 2 名場外援軍`;
+            box.style.display = 'block';
+        }
+
+        function respondChain(wantToSpawn) {
+            const box = document.getElementById('chainChoiceBox');
+            const select = document.getElementById('chainTargetSelect');
+            const card = document.getElementById('battleInfoCard');
+            const context = currentChainContext;
+
+            if (wantToSpawn && select.value) {
+                let targetId = parseInt(select.value);
+                let allowedSpawn = 2; 
+
+                let startPos = PROV_POS[context.originId];
+                let endPos = PROV_POS[targetId];
+
+                for(let k=0; k<allowedSpawn; k++) {
+                    activeAnimations.push({
+                        playerId: context.winner.id,
+                        color: context.winner.color,
+                        currentX: startPos.x,
+                        currentY: startPos.y,
+                        targetX: endPos.x + (k === 0 ? -18 : 18),
+                        targetY: endPos.y + 15,
+                        targetProvId: targetId
+                    });
+                }
+
+                card.innerHTML += `<div style="color:#2ecc71; font-weight:bold; margin-top:5px;">↳ 🛡️ ${context.winner.name} 成功派遣 2 名空降兵前往 🎲 ${targetId}號區。</div>`;
+                log(`📢 連鎖！${context.winner.name} 從場外空降增援 🎲 ${targetId}號區 2 兵。`);
+            } else {
+                card.innerHTML += `<div style="color:#bbb; margin-top:5px;">↳ 選擇放棄本次連鎖空降。</div>`;
+            }
+
+            box.style.display = 'none';
+            document.getElementById('nextBattleStepBtn').disabled = false; 
+            currentChainContext = null;
+        }
+
+        function updateLiveScorePanel() {
+            let statusHtml = "<strong>📊 實時戰略總得分看板：</strong><br>";
+            players.forEach(pl => {
+                let katanaName = kIcons[pl.katanaRank - 1] || "⚔️ 武士";
+                statusHtml += `● <span style="background:${pl.color}; color:${pl.textColor}; padding:1px 6px; border-radius:3px; font-weight:bold;">${pl.name}</span>: <strong style="color:var(--gold-color); font-size:15px;">${pl.score} 分</strong> | <span style="font-size:11px; color:#aaa;">${katanaName}</span><br>`;
+            });
+            document.getElementById('playerStatus').innerHTML = statusHtml;
+        }
+
+        function drawMap(highlightId = null) {
+            const canvas = document.getElementById('mapCanvas');
+            if(!canvas) return;
+            const ctx = canvas.getContext('2d');
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // 畫線
+            ctx.strokeStyle = '#34495e'; ctx.lineWidth = 3;
+            for (let from in PROV_ADJACENCY) {
+                PROV_ADJACENCY[from].forEach(to => {
+                    if (to > from) {
+                        ctx.beginPath(); ctx.moveTo(PROV_POS[from].x, PROV_POS[from].y); ctx.lineTo(PROV_POS[to].x, PROV_POS[to].y);
+                        ctx.setLineDash([6, 6]); ctx.stroke();
+                    }
+                });
+            }
+            ctx.setLineDash([]);
+
+            // 畫城池
+            for (let id in provinces) {
+                const prov = provinces[id];
+                const pos = PROV_POS[id];
+
+                if (parseInt(highlightId) === parseInt(id)) {
+                    ctx.shadowBlur = 20; ctx.shadowColor = '#e74c3c';
+                    ctx.fillStyle = 'rgba(231, 76, 60, 0.2)'; ctx.strokeStyle = '#e74c3c'; ctx.lineWidth = 5;
+                    ctx.beginPath(); ctx.arc(pos.x, pos.y, 65, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+                    ctx.shadowBlur = 0; 
+                }
+
+                ctx.fillStyle = '#2c3e50'; ctx.strokeStyle = '#7f8c8d'; ctx.lineWidth = 3;
+                ctx.beginPath(); ctx.arc(pos.x, pos.y, 54, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+                ctx.fillStyle = '#f1c40f'; ctx.font = 'bold 24px Georgia'; ctx.textAlign = 'center';
+                ctx.fillText(`🎲 ${id}`, pos.x, pos.y - 16);
+
+                ctx.fillStyle = '#fff'; ctx.font = 'bold 13px sans-serif';
+                ctx.fillText(prov.name, pos.x, pos.y + 6);
+
+                drawScoreBadge(ctx, pos.x - 22, pos.y + 28, prov.score, '大');
+                drawScoreBadge(ctx, pos.x + 22, pos.y + 28, prov.minorScore, '小');
+
+                // 完美重塑渲染：日式經典戰國足輕小人 (依據 image_ee14ca.png)
+                let soldierOffset = -36;
+                players.forEach(p => {
+                    const count = prov.cubes[p.id];
+                    if (count > 0) {
+                        drawAshigaruSoldier(ctx, pos.x + soldierOffset, pos.y + 75, p.color, count);
+                        soldierOffset += 26; 
+                    }
+                });
+            }
+
+            activeAnimations.forEach(anim => {
+                drawAshigaruSoldier(ctx, anim.currentX, anim.currentY, anim.color, "衝", true);
+            });
+        }
+
+        function drawScoreBadge(ctx, bx, by, score, type) {
+            ctx.save();
+            ctx.fillStyle = type === '大' ? '#9b59b6' : '#8e44ad';
+            ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5;
+            
+            ctx.beginPath();
+            ctx.moveTo(bx - 14, by - 10); ctx.lineTo(bx + 14, by - 10);
+            ctx.lineTo(bx + 14, by + 4); ctx.quadraticCurveTo(bx, by + 16, bx, by + 18);
+            ctx.quadraticCurveTo(bx - 14, by + 4, bx - 14, by + 4);
+            ctx.closePath(); ctx.fill(); ctx.stroke();
+
+            ctx.fillStyle = '#fff'; ctx.font = '900 11px sans-serif'; ctx.textAlign = 'center';
+            ctx.fillText(`${score}${type}`, bx, by + 4);
+            ctx.restore();
+        }
+
+        // 精準還原手繪經典足輕 (斗笠 + 橘臉 + 陣羽織身體 + 斜插白球軍旗)
+        function drawAshigaruSoldier(ctx, sx, sy, teamColor, count, isFlying = false) {
+            ctx.save();
+
+            // 1. 頂部黃色數量字樣 "X人" (依據 image_ee14ca.png)
+            ctx.fillStyle = '#f1c40f';
+            ctx.font = 'bold 12px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.shadowBlur = 3; ctx.shadowColor = '#000';
+            ctx.fillText(isFlying ? `空降` : `${count}人`, sx, sy - 14);
+            ctx.shadowBlur = 0;
+
+            // 2. 斜插在背後的戰國軍旗桿 (白線 + 頂端小圓球)
+            ctx.strokeStyle = '#fff';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(sx, sy + 4);       // 從腰部插起
+            ctx.lineTo(sx + 10, sy - 11);  // 往右上方斜插出去
+            ctx.stroke();
+            
+            ctx.fillStyle = '#fff';
+            ctx.beginPath();
+            ctx.arc(sx + 10, sy - 11, 3, 0, Math.PI * 2); // 旗桿頂部小白球
+            ctx.fill();
+
+            // 3. 雙腳 (深藍色/紅色小細線)
+            ctx.strokeStyle = teamColor;
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.moveTo(sx - 3, sy + 10); ctx.lineTo(sx - 5, sy + 18); // 左腳
+            ctx.moveTo(sx + 3, sy + 10); ctx.lineTo(sx + 5, sy + 18); // 右腳
+            ctx.stroke();
+
+            // 4. 身體 (陣羽織：扎實的方塊)
+            ctx.fillStyle = teamColor;
+            ctx.fillRect(sx - 6, sy + 1, 12, 10);
+
+            // 5. 雙手
+            ctx.beginPath();
+            ctx.moveTo(sx - 6, sy + 3); ctx.lineTo(sx - 11, sy + 8); // 左手
+            ctx.moveTo(sx + 6, sy + 3); ctx.lineTo(sx + 11, sy + 8); // 右手
+            ctx.stroke();
+
+            // 6. 臉蛋 (黃橘色圓形臉，非常經典)
+            ctx.fillStyle = '#e67e22'; // 暖陽亮橘色
+            ctx.beginPath();
+            ctx.arc(sx, sy - 3, 4.5, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 7. 頭頂的勢力色陣笠小斗笠 (半圓弧三角形)
+            ctx.fillStyle = teamColor;
+            ctx.strokeStyle = '#fff';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(sx - 7, sy - 5);
+            ctx.quadraticCurveTo(sx, sy - 11, sx + 7, sy - 5);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.restore();
+        }
+
+        function renderLoop() {
+            activeAnimations = activeAnimations.filter(anim => {
+                const dx = anim.targetX - anim.currentX;
+                const dy = anim.targetY - anim.currentY;
+                if (Math.abs(dx) < 4 && Math.abs(dy) < 4) {
+                    provinces[anim.targetProvId].cubes[anim.playerId] += 1; 
+                    return false; 
+                } else {
+                    anim.currentX += dx * 0.08; anim.currentY += dy * 0.08;
+                    return true;
+                }
+            });
+            let currentFocus = (gameState === 'END' && currentBattleId <= 12) ? currentBattleId : null;
+            drawMap(currentFocus);
+            requestAnimationFrame(renderLoop);
+        }
+
+        function finishGameAndShowWinner() {
+            players.sort((a,b) => b.score - a.score);
+            let winHtml = `<h2 style="color:var(--gold-color);">天下布武・戰役終結</h2><hr style="border-color:#4a5568;">`;
+            players.forEach((p, idx) => {
+                winHtml += `<div style="margin: 12px 0; font-size:15px;"><span class="player-tag" style="background:${p.color}; color:${p.textColor}">第 ${idx+1} 名</span> <b>${p.name}</b> ➔ 總分：<span style="color:var(--gold-color); font-size:22px;"><b>${p.score}</b></span> 分</div>`;
+            });
+            winHtml += `<button onclick="location.reload()" style="margin-top:15px; background:#4a5568; box-shadow:0 4px 0 #222;">開啟下一局新對決</button>`;
+            document.getElementById('battleControlPanel').innerHTML = winHtml;
+        }
+    </script>
+</body>
+</html>

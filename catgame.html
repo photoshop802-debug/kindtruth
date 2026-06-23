@@ -1,0 +1,684 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>拾貓鍋 CAT 10 - HTML5 豪華動畫版</title>
+    <style>
+        :root {
+            --bg-color: #e2f0cb;
+            --primary-color: #6cbe45;
+            --accent-color: #ff9f43;
+            --pot-color: #8b5a2b;
+        }
+        
+        * { box-sizing: border-box; font-family: "Microsoft JhengHei", sans-serif; }
+        body { background-color: var(--bg-color); margin: 0; padding: 10px; display: flex; flex-direction: column; align-items: center; min-height: 100vh; overflow-x: hidden; }
+        
+        h1 { color: #333; margin: 5px 0; text-align: center; text-shadow: 1px 1px 2px white; }
+        
+        /* 設置畫面 */
+        #setup-screen { background: white; padding: 20px; border-radius: 15px; box-shadow: 0 5px 15px rgba(0,0,0,0.2); max-width: 400px; width: 100%; text-align: center; margin-top: 50px; }
+        .btn { background: var(--accent-color); color: white; border: none; padding: 10px 20px; font-size: 16px; border-radius: 20px; cursor: pointer; font-weight: bold; transition: 0.2s; margin: 5px; }
+        .btn:hover { transform: scale(1.05); filter: brightness(1.1); }
+        .btn:disabled { background: #ccc; cursor: not-allowed; transform: none; }
+        
+        input[type="text"], select { width: 80%; padding: 8px; margin: 8px 0; border: 2px solid #ccc; border-radius: 10px; font-size: 14px; text-align: center; }
+        
+        /* 遊戲主畫面 */
+        #game-screen { display: none; width: 100%; max-width: 1000px; }
+        
+        /* 頂部資訊與特盛公共區 */
+        .top-bar { display: grid; grid-template-columns: 1fr 1fr; background: rgba(255,255,255,0.85); padding: 12px; border-radius: 12px; margin-bottom: 15px; box-shadow: 0 3px 6px rgba(0,0,0,0.1); align-items: center; }
+        #current-turn-display { font-weight: bold; font-size: 16px; color: #333; }
+        
+        /* 特盛圓片公共區樣式 */
+        .marker-pool-zone { display: flex; align-items: center; justify-content: flex-end; gap: 15px; font-weight: bold; }
+        .token-container { display: flex; gap: 8px; min-width: 160px; height: 50px; position: relative; }
+        
+        /* 超吸睛的大型圓形特盛標記 (高度還原原版外觀) */
+        .grand-token { 
+            width: 46px; height: 46px; border-radius: 50%; 
+            background: linear-gradient(135deg, #ff4d4d, #cc0000); 
+            border: 3px solid #ffeb3b; box-shadow: 0 4px 6px rgba(0,0,0,0.3); 
+            display: flex; flex-direction: column; justify-content: center; align-items: center; 
+            color: white; font-weight: bold; cursor: default; 
+            position: absolute; transition: all 1.2s cubic-bezier(0.25, 0.8, 0.25, 1); z-index: 10;
+        }
+        .grand-token .tk-top { font-size: 11px; color: #fff9c4; font-weight: 900; line-height: 1; text-shadow: 1px 1px 1px black; }
+        .grand-token .tk-mid { font-size: 12px; font-weight: 900; margin: -1px 0; text-shadow: 1px 1px 1px black; }
+        .grand-token .tk-btm { font-size: 9px; background: #ffe082; color: #5d4037; border-radius: 3px; padding: 0 3px; font-weight: bold; scale: 0.9; }
+
+        /* 玩家區域（銀行區） */
+        .players-container { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 15px; }
+        .player-card { background: white; border: 3px solid #ccc; border-radius: 12px; padding: 10px; text-align: center; position: relative; transition: 0.3s; min-height: 110px; }
+        .player-card.active { border-color: var(--primary-color); box-shadow: 0 0 12px var(--primary-color); background: #f0fff0; }
+        .player-name { font-weight: bold; font-size: 16px; margin-bottom: 3px; overflow: hidden; text-overflow: ellipsis; }
+        .player-score { font-size: 15px; color: #d32f2f; font-weight: bold; margin-bottom: 4px; }
+        /* 玩家卡內專屬的特盛標記收集艙 */
+        .player-token-bay { display: flex; justify-content: center; gap: 5px; min-height: 25px; margin-top: 5px; border-top: 1px dashed #eee; padding-top: 5px; }
+        
+        /* 中央遊戲桌 */
+        .game-table { display: grid; grid-template-columns: 1fr 2fr 1fr; gap: 15px; background: #fffdf0; border: 4px solid var(--pot-color); border-radius: 20px; padding: 15px; min-height: 280px; box-shadow: inset 0 0 20px rgba(0,0,0,0.1); position: relative; }
+        
+        .pile-zone { display: flex; flex-direction: column; justify-content: space-around; align-items: center; }
+        .pile { width: 80px; height: 80px; border-radius: 50%; border: 3px dashed #999; display: flex; justify-content: center; align-items: center; font-weight: bold; font-size: 12px; background: #eee; position: relative; color: #666; }
+        .pile.active-deck { border-style: solid; border-color: var(--pot-color); background: #f3d5b5; color: var(--pot-color); cursor: pointer; box-shadow: 0 4px 5px rgba(0,0,0,0.2); }
+        
+        /* 貓鍋卡核心設計 */
+        .pot-zone { display: flex; flex-direction: column; align-items: center; justify-content: center; border-left: 2px dashed #ddd; border-right: 2px dashed #ddd; }
+        .pot-total { font-size: 24px; font-weight: bold; margin-bottom: 10px; color: #333; }
+        .cards-display { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; max-height: 180px; overflow-y: auto; width: 100%; padding: 5px; }
+        
+        .cat-card { width: 55px; height: 55px; border-radius: 50%; border: 3px solid #8b5a2b; background: #fdf5e6; position: relative; display: flex; justify-content: center; align-items: center; animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; box-shadow: 0 3px 5px rgba(0,0,0,0.15); }
+        .cat-card::before { content: "🐱"; position: absolute; font-size: 24px; opacity: 0.25; bottom: 2px; }
+        .cat-card .num { font-size: 28px; font-weight: 900; z-index: 1; text-shadow: -1px -1px 0 #fff, 1px -1px 0 #fff, -1px 1px 0 #fff, 1px 1px 0 #fff; }
+        
+        .cat-1 { border-color: #ff4d4d; color: #ff4d4d; }
+        .cat-2 { border-color: #ff9f43; color: #ff9f43; }
+        .cat-3 { border-color: #0abde3; color: #0abde3; }
+        .cat-4 { border-color: #10ac84; color: #10ac84; }
+        .cat-5 { border-color: #5f27cd; color: #5f27cd; }
+        .cat-6 { border-color: #ee5253; color: #ee5253; }
+        
+        /* 骰子區 */
+        .dice-zone { display: flex; flex-direction: column; align-items: center; justify-content: center; }
+        #dice-canvas { background: transparent; width: 100px; height: 100px; }
+        
+        .control-panel { display: flex; justify-content: center; gap: 15px; margin-top: 15px; }
+        
+        /* 特效層 */
+        #fx-container { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 999; }
+        .cat-pop { position: absolute; font-size: 90px; animation: catJump 1.4s ease-out forwards; left: 50%; top: 50%; transform: translate(-50%, -50%); }
+        
+        /* 彈出視窗 */
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); justify-content: center; align-items: center; z-index: 1000; }
+        .modal-content { background: white; padding: 25px; border-radius: 15px; text-align: center; max-width: 400px; width: 90%; box-shadow: 0 5px 15px rgba(0,0,0,0.3); }
+        .target-btn { display: block; width: 100%; margin: 8px 0; padding: 10px; font-size: 16px; border-radius: 8px; border: 1px solid #ccc; background: #f9f9f9; cursor: pointer; }
+        .target-btn:hover { background: #e6f7ff; border-color: #1890ff; }
+        
+        @keyframes popIn { 0% { transform: scale(0); } 100% { transform: scale(1); } }
+        @keyframes catJump {
+            0% { transform: translate(-50%, 100vh) scale(0.5) rotate(0deg); }
+            40% { transform: translate(-50%, 15vh) scale(1.4) rotate(15deg); }
+            100% { transform: translate(-50%, 100vh) scale(0.8) rotate(-10deg); }
+        }
+    </style>
+</head>
+<body>
+
+    <h1>🐱 拾貓鍋 CAT 10 🍲</h1>
+
+    <div id="setup-screen">
+        <h3>遊戲設定</h3>
+        <label for="player-count">選擇玩家人數 (2-6人):</label><br>
+        <select id="player-count" onchange="generateNameInputs()">
+            <option value="2">2 人</option>
+            <option value="3" selected>3 人</option>
+            <option value="4">4 人</option>
+            <option value="5">5 人</option>
+            <option value="6">6 人</option>
+        </select>
+        <div id="name-inputs-container"></div>
+        <button class="btn" onclick="startGame()">開鍋喵！</button>
+    </div>
+
+    <div id="game-screen">
+        <div class="top-bar">
+            <div id="current-turn-display">當前玩家: 加載中...</div>
+            <div class="marker-pool-zone">
+                <span>公區特盛標記：</span>
+                <div class="token-container" id="public-token-pool">
+                    </div>
+            </div>
+        </div>
+
+        <div class="players-container" id="players-zone"></div>
+
+        <div class="game-table">
+            <div class="pile-zone">
+                <div class="pile active-deck" id="deck-pile" onclick="playerDrawCard()">
+                    <span>抽牌堆</span><br><span id="deck-count">80</span>
+                </div>
+                <div class="pile" id="discard-pile">
+                    <span>棄牌堆</span><br><span id="discard-count">0</span>
+                </div>
+            </div>
+
+            <div class="pot-zone">
+                <div class="pot-total">🍲 當前鍋內總和: <span id="pot-sum" style="color:var(--accent-color)">0</span> / 10</div>
+                <div class="cards-display" id="current-pot-cards"></div>
+            </div>
+
+            <div class="dice-zone">
+                <canvas id="dice-canvas" width="100" height="100"></canvas>
+                <div id="dice-result-text" style="font-weight:bold; margin-top:5px; min-height:20px;"></div>
+            </div>
+        </div>
+
+        <div class="control-panel">
+            <button class="btn" id="btn-draw" onclick="playerDrawCard()">繼續翻牌 (抽)</button>
+            <button class="btn" id="btn-collect" style="background:#4caf50;" onclick="playerCollectPot()">見好就收 (回收)</button>
+            <button class="btn" id="btn-dice" style="background:#e91e63; display:none;" onclick="triggerDiceDuel()">決勝點！擲貓骰</button>
+        </div>
+    </div>
+
+    <div class="modal" id="interaction-modal">
+        <div class="modal-content">
+            <h3 id="modal-title">請選擇目標</h3>
+            <div id="modal-options"></div>
+        </div>
+    </div>
+
+    <div id="fx-container"></div>
+
+    <script>
+        const CARD_DISTRIBUTION = {1:18, 2:16, 3:14, 4:12, 5:10, 6:10};
+        const DICE_FACES = ["貓鍋特盛", "2", "3", "2", "-2", "3"];
+        
+        let players = [];
+        let currentPlayerIdx = 0;
+        let deck = [];
+        let discardPile = [];
+        let currentPot = [];
+        
+        // 特盛圓片的物件陣列，用來追蹤每一片圓片當前歸屬在公區(-1)或哪個玩家(玩家ID)
+        let tokenObjects = [
+            { id: 0, owner: -1, element: null },
+            { id: 1, owner: -1, element: null },
+            { id: 2, owner: -1, element: null }
+        ];
+        
+        let isAnimating = false;
+
+        const canvas = document.getElementById('dice-canvas');
+        const ctx = canvas.getContext('2d');
+
+        function generateNameInputs() {
+            const count = parseInt(document.getElementById('player-count').value);
+            const container = document.getElementById('name-inputs-container');
+            container.innerHTML = "";
+            for(let i=1; i<=count; i++) {
+                const input = document.createElement('input');
+                input.type = 'text';
+                input.id = `p-name-${i}`;
+                input.value = `玩家 ${i}`;
+                input.placeholder = `請輸入玩家 ${i} 姓名`;
+                container.appendChild(input);
+            }
+        }
+        generateNameInputs();
+
+        function drawDice(face, angle, scale) {
+            ctx.clearRect(0, 0, 100, 100);
+            ctx.save();
+            ctx.translate(50, 50);
+            ctx.rotate(angle);
+            ctx.scale(scale, scale);
+            ctx.fillStyle = "#fffdf0";
+            ctx.strokeStyle = "#8b5a2b";
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.roundRect(-35, -35, 70, 70, 12);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = face === "-2" ? "#d63031" : (face === "貓鍋特盛" ? "#e91e63" : "#0984e3");
+            ctx.font = face === "貓鍋特盛" ? "bold 12px sans-serif" : "bold 26px sans-serif";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText(face, 0, 0);
+            ctx.restore();
+        }
+        drawDice("🐱", 0, 1);
+
+        function startGame() {
+            const count = parseInt(document.getElementById('player-count').value);
+            players = [];
+            for(let i=1; i<=count; i++) {
+                players.push({
+                    id: i-1,
+                    name: document.getElementById(`p-name-${i}`).value.trim() || `玩家 ${i}`,
+                    cards: [],
+                    get grandMarkers() {
+                        // 即時計算此玩家擁有的實體圓片數量
+                        return tokenObjects.filter(t => t.owner === this.id).length;
+                    },
+                    get score() { 
+                        const cardsSum = this.cards.reduce((sum, val) => sum + val, 0);
+                        return cardsSum + (this.grandMarkers * 10); 
+                    } 
+                });
+            }
+
+            deck = [];
+            for(let num in CARD_DISTRIBUTION) {
+                for(let c=0; c<CARD_DISTRIBUTION[num]; c++) {
+                    deck.push(parseInt(num));
+                }
+            }
+            deck.sort(() => Math.random() - 0.5);
+            
+            discardPile = [];
+            currentPot = [];
+            currentPlayerIdx = 0;
+
+            document.getElementById('setup-screen').style.display = 'none';
+            document.getElementById('game-screen').style.display = 'block';
+
+            // 初始化 DOM 渲染，才能取得確切的卡槽座標
+            initRenderDOM();
+            
+            // 建立 3 個特盛圓片的實體 HTML 物件
+            createPhysicalTokens();
+            
+            updateUI();
+        }
+
+        // 首次初始化DOM結構
+        function initRenderDOM() {
+            const playersZone = document.getElementById('players-zone');
+            playersZone.innerHTML = "";
+            players.forEach((p) => {
+                const card = document.createElement('div');
+                card.className = `player-card`;
+                card.id = `player-card-${p.id}`;
+                card.innerHTML = `
+                    <div class="player-name">${p.name}</div>
+                    <div class="player-score" id="score-val-${p.id}">💰 總分: 0 分</div>
+                    <div style="font-size:11px; color:#555;" id="details-${p.id}">卡片: 0張 (0點)</div>
+                    <div class="player-token-bay" id="token-bay-${p.id}"></div>
+                `;
+                playersZone.appendChild(card);
+            });
+        }
+
+        // 建立特盛實體大圓片
+        function createPhysicalTokens() {
+            // 清空先前的殘留物
+            tokenObjects.forEach(t => { if(t.element) t.element.remove(); });
+            
+            const pool = document.getElementById('public-token-pool');
+            pool.innerHTML = "";
+            
+            tokenObjects.forEach((t, i) => {
+                t.owner = -1; // 歸屬公共區
+                
+                const el = document.createElement('div');
+                el.className = 'grand-token';
+                el.id = `grand-token-${t.id}`;
+                el.innerHTML = `
+                    <span class="tk-top">10分</span>
+                    <span class="tk-mid">特盛</span>
+                    <span class="tk-btm">🐱鍋</span>
+                `;
+                // 為了實現全螢幕絕對定位的平滑飛動，初始放到 body 下
+                document.body.appendChild(el);
+                t.element = el;
+            });
+            
+            // 讓圓片各就各位
+            positionTokensNoAnimation();
+        }
+
+        // 強制刷新各個圓片的位置 (無動畫，通常用於初始化或縮放時)
+        function positionTokensNoAnimation() {
+            tokenObjects.forEach((t, i) => {
+                let targetContainer;
+                if (t.owner === -1) {
+                    targetContainer = document.getElementById('public-token-pool');
+                } else {
+                    targetContainer = document.getElementById(`token-bay-${t.owner}`);
+                }
+                
+                if (targetContainer) {
+                    // 暫時關閉動畫以進行精確定位
+                    t.element.style.transition = 'none';
+                    const rect = targetContainer.getBoundingClientRect();
+                    
+                    // 如果在公區，橫向錯開排列
+                    let offsetLeft = t.owner === -1 ? (i * 52) : (tokenObjects.filter((tok, idx) => tok.owner === t.owner && idx < i).length * 52);
+                    
+                    t.element.style.left = (rect.left + window.scrollX + offsetLeft) + 'px';
+                    t.element.style.top = (rect.top + window.scrollY) + 'px';
+                    
+                    // 強制瀏覽器重繪
+                    t.element.offsetHeight;
+                    t.element.style.transition = 'all 1.2s cubic-bezier(0.25, 0.8, 0.25, 1)';
+                }
+            });
+        }
+
+        // 平滑移動圓片到新容器的位置 (核心動畫)
+        function moveTokenWithAnimation(tokenId, newOwnerId, callback) {
+            const t = tokenObjects.find(tok => tok.id === tokenId);
+            t.owner = newOwnerId;
+            
+            let targetContainer;
+            if (newOwnerId === -1) {
+                targetContainer = document.getElementById('public-token-pool');
+            } else {
+                targetContainer = document.getElementById(`token-bay-${newOwnerId}`);
+            }
+            
+            if (targetContainer) {
+                const rect = targetContainer.getBoundingClientRect();
+                // 計算目的地在此卡槽中的相對位移 (避免重疊)
+                let countBefore = tokenObjects.filter((tok, idx) => tok.owner === newOwnerId && idx < tokenId).length;
+                let offsetLeft = countBefore * 52;
+                
+                // 開始平滑飄動
+                t.element.style.left = (rect.left + window.scrollX + offsetLeft) + 'px';
+                t.element.style.top = (rect.top + window.scrollY) + 'px';
+                
+                // 等待 1.2 秒 CSS 平滑過渡動畫完成後回呼
+                setTimeout(() => {
+                    if (callback) callback();
+                }, 1200);
+            } else {
+                if (callback) callback();
+            }
+        }
+
+        // 核心更新介面
+        function updateUI() {
+            document.getElementById('current-turn-display').innerText = `長官回合: 🐾 【 ${players[currentPlayerIdx].name} 】 的回合`;
+            document.getElementById('deck-count').innerText = deck.length;
+            document.getElementById('discard-count').innerText = discardPile.length;
+
+            const potSum = currentPot.reduce((a,b)=> a+b, 0);
+            document.getElementById('pot-sum').innerText = potSum;
+            
+            const potCardsContainer = document.getElementById('current-pot-cards');
+            potCardsContainer.innerHTML = "";
+            currentPot.forEach(num => {
+                const cardDiv = document.createElement('div');
+                cardDiv.className = `cat-card cat-${num}`;
+                cardDiv.innerHTML = `<span class="num">${num}</span>`;
+                potCardsContainer.appendChild(cardDiv);
+            });
+
+            // 重新整理玩家銀行卡的狀態 (不重構DOM，只改資料與高亮)
+            players.forEach((p, idx) => {
+                const cardDiv = document.getElementById(`player-card-${p.id}`);
+                if (idx === currentPlayerIdx) {
+                    cardDiv.classList.add('active');
+                } else {
+                    cardDiv.classList.remove('active');
+                }
+                
+                const cardPoints = p.cards.reduce((a,b)=>a+b, 0);
+                document.getElementById(`score-val-${p.id}`).innerText = `💰 總分: ${p.score} 分`;
+                document.getElementById(`details-${p.id}`).innerText = `卡片: ${p.cards.length}張 (${cardPoints}點)`;
+            });
+
+            document.getElementById('btn-draw').disabled = isAnimating || deck.length === 0;
+            document.getElementById('btn-collect').disabled = isAnimating || currentPot.length === 0;
+            
+            if (potSum >= 7 && !isAnimating) {
+                document.getElementById('btn-dice').style.display = 'inline-block';
+            } else {
+                document.getElementById('btn-dice').style.display = 'none';
+            }
+        }
+
+        // 玩家動作：抽牌
+        function playerDrawCard() {
+            if (isAnimating || deck.length === 0) return;
+            isAnimating = true;
+            updateUI();
+
+            const card = deck.pop();
+            currentPot.push(card);
+            
+            updateUI();
+
+            const potSum = currentPot.reduce((a,b)=> a+b, 0);
+
+            if (potSum === 10) {
+                // 完美貓鍋! 延長節奏，先放煙火和跳貓
+                triggerCelebrationEffect(() => {
+                    // 收回場上卡牌點數
+                    players[currentPlayerIdx].cards.push(...currentPot);
+                    currentPot = [];
+                    updateUI();
+
+                    // 處理大圓片移動
+                    handleGrandTokenFlow(() => {
+                        alert(`🎉 完美貓鍋！ 恭喜 ${players[currentPlayerIdx].name} 湊足 10 點，成功抱走特盛大標記！`);
+                        nextTurn();
+                    });
+                });
+            } else if (potSum > 10) {
+                setTimeout(() => {
+                    alert(`💥 爆鍋啦！點數總合為 ${potSum} 爆出去了。這回合拿到的牌全數銷毀！`);
+                    discardPile.push(...currentPot);
+                    currentPot = [];
+                    nextTurn();
+                }, 600);
+            } else {
+                isAnimating = false;
+                updateUI();
+            }
+        }
+
+        function playerCollectPot() {
+            if (isAnimating || currentPot.length === 0) return;
+            players[currentPlayerIdx].cards.push(...currentPot);
+            currentPot = [];
+            nextTurn();
+        }
+
+        function nextTurn() {
+            isAnimating = false;
+            if (deck.length === 0 && currentPot.length === 0) {
+                endGameOverall();
+                return;
+            }
+            currentPlayerIdx = (currentPlayerIdx + 1) % players.length;
+            document.getElementById('dice-result-text').innerText = "";
+            drawDice("🐱", 0, 1);
+            updateUI();
+            // 每次換步重新校正一下圓片物理對齊 (防止縮放跑位)
+            positionTokensNoAnimation();
+        }
+
+        // 特盛大圓片流向調度器 (優先拿公區，公區沒了用搶的)
+        function handleGrandTokenFlow(callback) {
+            // 找看看公共區有沒有標記
+            const freeToken = tokenObjects.find(t => t.owner === -1);
+            
+            if (freeToken) {
+                // 有！啟動滑動動畫飄向當前玩家
+                moveTokenWithAnimation(freeToken.id, currentPlayerIdx, () => {
+                    updateUI();
+                    callback();
+                });
+            } else {
+                // 公共區空了，必須從別的有圓片的玩家身上搶夺
+                const targets = players.filter(p => p.id !== currentPlayerIdx && p.grandMarkers > 0);
+                if (targets.length === 0) {
+                    callback();
+                } else {
+                    openSelectionModal("公區已空！請指定要掠奪哪位玩家的特盛大圓片 (直接奪走10分)：", targets, (targetId) => {
+                        // 找到苦主名下的一片圓片
+                        const stolenToken = tokenObjects.find(t => t.owner === targetId);
+                        
+                        // 啟動圓片跨螢幕緩慢飄移到贏家卡槽的動畫
+                        moveTokenWithAnimation(stolenToken.id, currentPlayerIdx, () => {
+                            updateUI();
+                            callback();
+                        });
+                    });
+                }
+            }
+        }
+
+        // 決勝點：骰子對決
+        function triggerDiceDuel() {
+            if (isAnimating) return;
+            isAnimating = true;
+            updateUI();
+
+            discardPile.push(...currentPot);
+            currentPot = [];
+            updateUI();
+
+            let duration = 1500; 
+            let startTime = null;
+            const targetFace = DICE_FACES[Math.floor(Math.random() * DICE_FACES.length)];
+
+            function animateDice(timestamp) {
+                if (!startTime) startTime = timestamp;
+                let progress = timestamp - startTime;
+
+                if (progress < duration) {
+                    let randomAngle = Math.random() * Math.PI * 2;
+                    let randomScale = 0.8 + Math.random() * 0.4; 
+                    let tempFace = DICE_FACES[Math.floor(Math.random() * DICE_FACES.length)];
+                    
+                    drawDice(tempFace, randomAngle, randomScale);
+                    requestAnimationFrame(animateDice);
+                } else {
+                    drawDice(targetFace, 0, 1);
+                    document.getElementById('dice-result-text').innerText = `骰出結果: 【${targetFace}】`;
+                    
+                    setTimeout(() => {
+                        resolveDiceResult(targetFace);
+                    }, 400);
+                }
+            }
+            requestAnimationFrame(animateDice);
+        }
+
+        function resolveDiceResult(result) {
+            const curPlayer = players[currentPlayerIdx];
+            
+            if (result === "貓鍋特盛") {
+                handleGrandTokenFlow(() => nextTurn());
+            } 
+            else if (result === "2" || result === "3") {
+                const countToSteal = parseInt(result);
+                const validTargets = players.filter(p => p.id !== currentPlayerIdx && p.cards.length > 0);
+                
+                if (validTargets.length === 0) {
+                    alert("🐾 想搶別人但是大家都沒有得分卡。");
+                    nextTurn();
+                } else {
+                    openSelectionModal(`🎲 擲出 ${countToSteal}！請選一位玩家掠奪 ${countToSteal} 張貓卡:`, validTargets, (targetId) => {
+                        const victim = players.find(p => p.id === targetId);
+                        const realSteal = Math.min(countToSteal, victim.cards.length);
+                        
+                        for(let i=0; i<realSteal; i++) {
+                            curPlayer.cards.push(victim.cards.pop());
+                        }
+                        alert(`🥷 成功從 ${victim.name} 那裡抱走 ${realSteal} 張貓牌！`);
+                        nextTurn();
+                    });
+                }
+            } 
+            else if (result === "-2") {
+                const loss = Math.min(2, curPlayer.cards.length);
+                for(let i = 0; i < loss; i++) {
+                    discardPile.push(curPlayer.cards.pop());
+                }
+                alert(`😭 遭天譴！骰到 -2，必須從自己的銀行扣除 ${loss} 張牌送入棄牌堆。`);
+                nextTurn();
+            }
+        }
+
+        function openSelectionModal(title, availablePlayers, onSelectCallback) {
+            document.getElementById('modal-title').innerText = title;
+            const optionsDiv = document.getElementById('modal-options');
+            optionsDiv.innerHTML = "";
+
+            availablePlayers.forEach(p => {
+                const btn = document.createElement('button');
+                btn.className = 'target-btn';
+                
+                const cardPoints = p.cards.reduce((a,b)=>a+b, 0);
+                btn.innerText = `${p.name} (總分:${p.score}分 | 卡片:${cardPoints}點 | 特盛:${p.grandMarkers}片)`;
+                btn.onclick = () => {
+                    document.getElementById('interaction-modal').style.display = 'none';
+                    onSelectCallback(p.id);
+                };
+                optionsDiv.appendChild(btn);
+            });
+            document.getElementById('interaction-modal').style.display = 'flex';
+        }
+
+        // 完美 10 點特效
+        function triggerCelebrationEffect(callback) {
+            const fxContainer = document.getElementById('fx-container');
+            
+            const cat = document.createElement('div');
+            cat.className = 'cat-pop';
+            cat.innerText = '🐱';
+            fxContainer.appendChild(cat);
+
+            for (let i = 0; i < 35; i++) {
+                const particle = document.createElement('div');
+                particle.style.position = 'absolute';
+                particle.style.left = '50%';
+                particle.style.top = '40%';
+                particle.style.fontSize = '26px';
+                particle.innerText = ['✨','🎉','🐟','🍲','🐾'][Math.floor(Math.random()*5)];
+                
+                const angle = Math.random() * Math.PI * 2;
+                const velocity = 4 + Math.random() * 9;
+                const dx = Math.cos(angle) * velocity;
+                const dy = Math.sin(angle) * velocity;
+                
+                let opacity = 1;
+                let posX = window.innerWidth / 2;
+                let posY = window.innerHeight * 0.4;
+                
+                fxContainer.appendChild(particle);
+                
+                let pAnim = setInterval(() => {
+                    posX += dx;
+                    posY += dy + 0.4; 
+                    opacity -= 0.015;
+                    particle.style.left = posX + 'px';
+                    particle.style.top = posY + 'px';
+                    particle.style.opacity = opacity;
+                    
+                    if(opacity <= 0) {
+                        clearInterval(pAnim);
+                        particle.remove();
+                    }
+                }, 20);
+            }
+
+            // 稍微拉長特效逗留時間到 1.4 秒
+            setTimeout(() => {
+                cat.remove();
+                callback();
+            }, 1400);
+        }
+
+        function endGameOverall() {
+            let maxScore = -1;
+            let winners = [];
+            
+            players.forEach(p => {
+                if (p.score > maxScore) {
+                    maxScore = p.score;
+                    winners = [p.name];
+                } else if (p.score === maxScore) {
+                    winners.push(p.name);
+                }
+            });
+
+            let scoreBoard = players.map(p => `${p.name}: ${p.score}分`).join("\n");
+            alert(`🏁 遊戲正式結束！\n\n各玩家總分：\n${scoreBoard}\n\n🏆 贏家：【 ${winners.join('、')} 】 榮登終極大貓奴王！`);
+            
+            document.getElementById('setup-screen').style.display = 'block';
+            document.getElementById('game-screen').style.display = 'none';
+        }
+
+        // 當瀏覽器視窗大小改變時，重新校正圓片定位以防跑版
+        window.addEventListener('resize', positionTokensNoAnimation);
+    </script>
+</body>
+</html>

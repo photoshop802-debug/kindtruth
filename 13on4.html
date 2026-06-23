@@ -1,0 +1,769 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>特工解碼 13+4 - 終極進階變體版</title>
+    <style>
+        :root {
+            --bg-color: #0b132b;
+            --panel-color: #1c2541;
+            --accent-color: #48cae4;
+            --laser-color: #ff0055;
+            --target-color: #ffd700;
+            --text-color: #ffffff;
+            --success-color: #00f5d4;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 15px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        h1 {
+            color: var(--accent-color);
+            text-shadow: 0 0 10px rgba(72, 202, 228, 0.5);
+            margin: 5px 0;
+            font-size: 24px;
+        }
+
+        .setup-screen, .game-screen {
+            background-color: var(--panel-color);
+            padding: 20px;
+            border-radius: 15px;
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            max-width: 1000px;
+            width: 100%;
+            box-sizing: border-box;
+        }
+
+        .hidden { display: none !important; }
+
+        /* 設定畫面 */
+        .form-group { margin-bottom: 12px; }
+        label { display: block; margin-bottom: 5px; color: var(--accent-color); font-weight: bold; }
+        select, input[type="text"] {
+            width: 100%; padding: 10px; border-radius: 5px; border: 1px solid var(--accent-color);
+            background-color: var(--bg-color); color: white; box-sizing: border-box;
+        }
+
+        /* 進階選項摺疊樣式 */
+        .advanced-toggle {
+            background: #22335c;
+            color: #fff;
+            padding: 10px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+            margin-bottom: 10px;
+            border: 1px dashed var(--accent-color);
+            text-align: center;
+            user-select: none;
+        }
+        .advanced-panel {
+            background: rgba(0, 0, 0, 0.3);
+            padding: 15px;
+            border-radius: 6px;
+            margin-bottom: 15px;
+            border: 1px solid rgba(255,255,255,0.05);
+        }
+        .checkbox-group {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            margin-bottom: 10px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        .checkbox-group input { margin-top: 3px; cursor: pointer; }
+
+        /* 雙欄版面配置 */
+        .game-container {
+            display: grid;
+            grid-template-columns: 1.2fr 1fr;
+            gap: 20px;
+            align-items: start;
+        }
+        @media (max-width: 850px) {
+            .game-container { grid-template-columns: 1fr; }
+        }
+
+        /* 左側大地圖 */
+        .map-board {
+            background: radial-gradient(circle, #102a45 0%, #05101e 100%);
+            border: 3px solid #334e68;
+            border-radius: 12px;
+            padding: 15px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        
+        .map-row { display: flex; justify-content: center; gap: 15px; align-items: center; }
+        
+        .checkpoint {
+            background: rgba(0, 0, 0, 0.4);
+            border: 2px solid #334e68;
+            border-radius: 8px;
+            padding: 8px;
+            min-width: 95px;
+            text-align: center;
+            position: relative;
+            transition: all 0.3s;
+        }
+        
+        .checkpoint.active-target {
+            border-color: var(--target-color);
+            box-shadow: 0 0 15px var(--target-color);
+            background: rgba(255, 215, 0, 0.15);
+            cursor: pointer;
+        }
+        .checkpoint.active-target::after {
+            content: '👈 解碼此關';
+            position: absolute;
+            top: -18px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 11px;
+            color: var(--target-color);
+            white-space: nowrap;
+            font-weight: bold;
+        }
+
+        .gate-num {
+            font-size: 22px;
+            font-weight: bold;
+            color: #ff477e;
+            margin-bottom: 5px;
+            text-shadow: 0 0 5px rgba(255,71,126,0.5);
+            transition: color 0.3s;
+        }
+        
+        @keyframes flipEffect {
+            0% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.3) rotateX(90deg); opacity: 0.5; color: #00ffcc; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .flipped { animation: flipEffect 0.5s ease-in-out; }
+
+        .agents-pool { display: flex; gap: 3px; justify-content: center; flex-wrap: wrap; min-height: 22px; }
+        .agent-pawn {
+            padding: 2px 6px; border-radius: 10px; font-size: 11px; font-weight: bold; color: white;
+            text-shadow: 1px 1px 1px black; position: relative;
+        }
+        .agent-pawn.escaping::after {
+            content: '💰';
+            position: absolute;
+            top: -8px;
+            right: -8px;
+            font-size: 10px;
+        }
+
+        /* 右側控制台釘死 */
+        .control-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            position: -webkit-sticky;
+            position: sticky;
+            top: 15px;
+            z-index: 100;
+        }
+        
+        .status-bar {
+            background: rgba(0,0,0,0.4); padding: 12px; border-radius: 8px;
+            border: 1px solid rgba(72, 202, 228, 0.2); position: relative; overflow: hidden;
+        }
+        
+        .timer-progress-container { width: 100%; height: 5px; background-color: rgba(255, 255, 255, 0.1); position: absolute; top: 0; left: 0; }
+        .timer-bar { height: 100%; width: 100%; background: linear-gradient(90deg, #00f5d4, #00b4d8); transition: width 0.1s linear; }
+        .status-header { display: flex; justify-content: space-between; align-items: center; }
+        .status-header h3 { margin: 0; font-size: 18px; }
+        .timer-text { font-size: 14px; font-weight: bold; color: #00f5d4; }
+        .status-action-zone { margin-top: 8px; display: flex; gap: 8px; }
+        
+        /* 骰子區 */
+        .dice-area { display: flex; gap: 8px; flex-wrap: wrap; min-height: 50px; align-items: center; background: rgba(0,0,0,0.3); padding: 8px; border-radius: 8px; }
+        .die {
+            width: 40px; height: 40px; background: linear-gradient(135deg, #ff6b35, #ff4f00);
+            border-radius: 6px; display: flex; align-items: center; justify-content: center;
+            font-size: 18px; font-weight: bold; color: white; box-shadow: 0 3px 5px rgba(0,0,0,0.3);
+            cursor: pointer; user-select: none; transition: transform 0.2s;
+        }
+        .die.selected { transform: translateY(-5px); border: 2px solid #fff; box-shadow: 0 0 10px #ff6b35; }
+        .die.used { opacity: 0.15; cursor: not-allowed; transform: none !important; border: none !important; box-shadow: none !important; }
+
+        /* 計算機 */
+        .calculator { background: rgba(0,0,0,0.25); padding: 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05); }
+        .calc-display {
+            background: #000; padding: 10px; border-radius: 5px; font-family: monospace;
+            font-size: 18px; color: #00ffcc; min-height: 24px; margin-bottom: 8px;
+            box-shadow: inset 0 0 5px rgba(0,255,204,0.3);
+        }
+        .ops-row { display: flex; gap: 5px; margin-bottom: 8px; }
+        .op-btn { flex: 1; background: #3a506b; padding: 8px; color: white; border: none; border-radius: 4px; font-size: 16px; cursor: pointer; }
+        .op-btn:hover { background: #5bc0be; }
+        .action-btns { display: flex; gap: 8px; }
+
+        /* 規則指示燈 HUD */
+        .rules-hud {
+            background: rgba(0,0,0,0.4); padding: 10px; border-radius: 8px;
+            border: 1px solid rgba(255,255,255,0.1); font-size: 12px;
+        }
+        .hud-title { color: var(--accent-color); font-weight: bold; margin-bottom: 5px; display: flex; justify-content: space-between;}
+        .hud-item { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; color: #aaa; }
+        .hud-item.active { color: #fff; font-weight: bold; }
+        .badge { width: 8px; height: 8px; border-radius: 50%; background: #555; display: inline-block; }
+        .hud-item.active .badge { background: var(--success-color); box-shadow: 0 0 8px var(--success-color); }
+
+        button {
+            background: linear-gradient(135deg, #00b4d8, #0077b6); color: white; border: none;
+            padding: 10px 15px; font-size: 14px; border-radius: 5px; cursor: pointer; font-weight: bold; transition: all 0.2s;
+        }
+        button:hover { transform: translateY(-1px); box-shadow: 0 4px 10px rgba(0, 180, 216, 0.3); }
+
+        .path-label { font-size: 11px; color: #557a95; font-weight: bold; text-align: center; margin: 2px 0; }
+    </style>
+</head>
+<body>
+
+    <h1>🕵️‍♂️ 特工解碼 13+4 - 終極進階變體版</h1>
+
+    <div id="setupScreen" class="setup-screen">
+        <h3>遊戲團隊與機制建立</h3>
+        <div class="form-group">
+            <label for="playerCount">選擇特工人數 (2-4人):</label>
+            <select id="playerCount" onchange="updatePlayerInputs()">
+                <option value="2">2 人</option>
+                <option value="3" selected>3 人</option>
+                <option value="4">4 人</option>
+            </select>
+        </div>
+        <div class="form-group">
+            <label for="timeLimit">每回合思考時間限制:</label>
+            <select id="timeLimit">
+                <option value="0">不限時 (輕鬆算)</option>
+                <option value="30">30 秒 (極速緊張)</option>
+                <option value="45">45 秒 (標準特工)</option>
+                <option value="60" selected>1 分鐘 (新手友善)</option>
+            </select>
+        </div>
+
+        <div class="advanced-toggle" onclick="toggleAdvancedPanel()">⚙️ 展開/收合：高級特工進階變體規則 (自由加選)</div>
+        <div id="advancedPanel" class="advanced-panel">
+            <label class="checkbox-group">
+                <input type="checkbox" id="ruleFlip">
+                <span>🔄 規則 1：千變萬化防禦（每次跨越障礙後，該障礙立刻翻面重抽新數字，卡死後面的人）</span>
+            </label>
+            <label class="checkbox-group">
+                <input type="checkbox" id="ruleOneShot">
+                <span>🚫 規則 2：落子無悔（扔一次骰子後，後續過關只能沿用剩餘骰子，禁用「未用骰重滾」機制）</span>
+            </label>
+            <label class="checkbox-group">
+                <input type="checkbox" id="ruleReturn">
+                <span>🏃‍♂️ 規則 3：終極折返跑（抵達 20 號奪取寶藏後，必須原路活著逃回入口才算獲勝！）</span>
+            </label>
+        </div>
+
+        <div id="playerNamesContainer"></div>
+        <button onclick="startGame()">隨機配置地圖數字，開始潛入！</button>
+    </div>
+
+    <div id="gameScreen" class="game-screen hidden">
+        <div class="game-container">
+            
+            <div class="map-board" id="mapBoard">
+                <div style="text-align: center; color: var(--accent-color); font-weight: bold; font-size: 13px;">🗺️ 博物館動態防禦系統（點擊高亮黃框格子發射訊號前進）</div>
+                
+                <div class="map-row">
+                    <div class="checkpoint" id="node-start">
+                        <div class="gate-num" id="val-start" style="color:#00ffcc; font-size: 16px;">▶ 入口</div>
+                        <div class="agents-pool" id="pool-start"></div>
+                    </div>
+                </div>
+                <div class="path-label">↓↑</div>
+                
+                <div class="map-row">
+                    <div class="checkpoint" id="node-n1"><div class="gate-num" id="val-n1">2</div><div class="agents-pool" id="pool-n1"></div></div>
+                </div>
+                <div class="path-label">🔀 第一分岔區 (可選左線或右線)</div>
+
+                <div class="map-row">
+                    <div style="display:flex; flex-direction:column; gap:8px; border-left: 2px dashed #ff0055; padding-left:8px;">
+                        <div class="checkpoint" id="node-LA1"><div class="gate-num" id="val-LA1">-</div><div class="agents-pool" id="pool-LA1"></div></div>
+                        <div class="checkpoint" id="node-LA2"><div class="gate-num" id="val-LA2">-</div><div class="agents-pool" id="pool-LA2"></div></div>
+                        <div class="checkpoint" id="node-LA3"><div class="gate-num" id="val-LA3">-</div><div class="agents-pool" id="pool-LA3"></div></div>
+                    </div>
+                    <div style="display:flex; flex-direction:column; gap:8px; border-right: 2px dashed #00f5d4; padding-right:8px;">
+                        <div class="checkpoint" id="node-RA1"><div class="gate-num" id="val-RA1">-</div><div class="agents-pool" id="pool-RA1"></div></div>
+                        <div class="checkpoint" id="node-RA2"><div class="gate-num" id="val-RA2">-</div><div class="agents-pool" id="pool-RA2"></div></div>
+                        <div class="checkpoint" id="node-RA3"><div class="gate-num" id="val-RA3">-</div><div class="agents-pool" id="pool-RA3"></div></div>
+                    </div>
+                </div>
+                <div class="path-label">🎯 中間管制站 (可在這裡改走另一邊)</div>
+
+                <div class="map-row">
+                    <div class="checkpoint" id="node-mid"><div class="gate-num" id="val-mid">-</div><div class="agents-pool" id="pool-mid"></div></div>
+                </div>
+                <div class="path-label">🔀 第二分岔區 (再次選左或右)</div>
+
+                <div class="map-row">
+                    <div style="display:flex; flex-direction:column; gap:8px; border-left: 2px dashed #ff0055; padding-left:8px;">
+                        <div class="checkpoint" id="node-LB1"><div class="gate-num" id="val-LB1">-</div><div class="agents-pool" id="pool-LB1"></div></div>
+                        <div class="checkpoint" id="node-LB2"><div class="gate-num" id="val-LB2">-</div><div class="agents-pool" id="pool-LB2"></div></div>
+                        <div class="checkpoint" id="node-LB3"><div class="gate-num" id="val-LB3">-</div><div class="agents-pool" id="pool-LB3"></div></div>
+                    </div>
+                    <div style="display:flex; flex-direction:column; gap:8px; border-right: 2px dashed #00f5d4; padding-right:8px;">
+                        <div class="checkpoint" id="node-RB1"><div class="gate-num" id="val-RB1">-</div><div class="agents-pool" id="pool-RB1"></div></div>
+                        <div class="checkpoint" id="node-RB2"><div class="gate-num" id="val-RB2">-</div><div class="agents-pool" id="pool-RB2"></div></div>
+                        <div class="checkpoint" id="node-RB3"><div class="gate-num" id="val-RB3">-</div><div class="agents-pool" id="pool-RB3"></div></div>
+                    </div>
+                </div>
+                <div class="path-label">↓↑ 後期匯流</div>
+
+                <div class="map-row">
+                    <div class="checkpoint" id="node-n2"><div class="gate-num" id="val-n2">-</div><div class="agents-pool" id="pool-n2"></div></div>
+                </div>
+                <div class="path-label">👑 終極寶藏房</div>
+
+                <div class="map-row">
+                    <div class="checkpoint" id="node-end">
+                        <div class="gate-num" id="val-end" style="color:#ffd700;">20</div>
+                        <div class="agents-pool" id="pool-end"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="control-panel">
+                <div class="status-bar">
+                    <div class="timer-progress-container">
+                        <div class="timer-bar" id="timerBar"></div>
+                    </div>
+                    <div class="status-header">
+                        <h3>行動特工：<span id="currentAgentName">---</span> <span id="escapingBadge" style="font-size:12px; color:var(--target-color);"></span></h3>
+                        <div id="timerText" class="timer-text hidden">⏱ 0s</div>
+                    </div>
+                    <p id="turnNotice" style="margin: 4px 0; font-size: 13px; color: #bbb;">請先拋擲骰子！</p>
+                    <div class="status-action-zone">
+                        <button id="rollBtn" style="width:100%;" onclick="rollAllDice()">🎲 拋擲所有 6 顆骰子</button>
+                        <button id="endTurnBtn" class="hidden" style="width:100%; background:#6c757d;" onclick="endTurn()">🏳 無法解碼，換下一位</button>
+                    </div>
+                </div>
+
+                <div>
+                    <label style="font-size:13px;">🎲 手中特工骰子 (點擊數字)：</label>
+                    <div class="dice-area" id="diceArea"></div>
+                </div>
+
+                <div class="calculator">
+                    <label style="font-size:13px;">🧮 密碼解算裝置：</label>
+                    <div class="calc-display" id="calcDisplay">0</div>
+                    <div class="ops-row">
+                        <button class="op-btn" onclick="inputOp('+')">+</button>
+                        <button class="op-btn" onclick="inputOp('-')">-</button>
+                        <button class="op-btn" onclick="inputOp('*')">×</button>
+                        <button class="op-btn" onclick="inputOp('/')">÷</button>
+                        <button class="op-btn" onclick="inputOp('(')">(</button>
+                        <button class="op-btn" onclick="inputOp(')')">)</button>
+                    </div>
+                    <div class="action-btns">
+                        <button style="background:#e63946; flex: 1;" onclick="clearCalc()">重設算式</button>
+                    </div>
+                </div>
+                
+                <div class="rules-hud">
+                    <div class="hud-title"><span>🛠️ 本局變體機制監控</span> <span style="color:#666;">v1.4</span></div>
+                    <div class="hud-item" id="hud-r1"><span class="badge"></span> 1. 跨越障礙後防禦立刻翻面重抽</div>
+                    <div class="hud-item" id="hud-r2"><span class="badge"></span> 2. 每回合僅限扔一次骰子(禁重滾)</div>
+                    <div class="hud-item" id="hud-r3"><span class="badge"></span> 3. 終極折返跑機制 (搶完回入口)</div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        const originalLaserNumbers = [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19];
+
+        const forwardGraph = {
+            'start': ['n1'], 'n1': ['LA1', 'RA1'],
+            'LA1': ['LA2'], 'LA2': ['LA3'], 'LA3': ['mid'],
+            'RA1': ['RA2'], 'RA2': ['RA3'], 'RA3': ['mid'],
+            'mid': ['LB1', 'RB1'],
+            'LB1': ['LB2'], 'LB2': ['LB3'], 'LB3': ['n2'],
+            'RB1': ['RB2'], 'RB2': ['RB3'], 'RB3': ['n2'],
+            'n2': ['end'], 'end': []
+        };
+
+        const backwardGraph = {
+            'end': ['n2'], 'n2': ['LB3', 'RB3'],
+            'LB3': ['LB2'], 'LB2': ['LB1'], 'LB1': ['mid'],
+            'RB3': ['RB2'], 'RB2': ['RB1'], 'RB1': ['mid'],
+            'mid': ['LA3', 'RA3'],
+            'LA3': ['LA2'], 'LA2': ['LA1'], 'LA1': ['n1'],
+            'RA3': ['RA2'], 'RA2': ['RA1'], 'RA1': ['n1'],
+            'n1': ['start'], 'start': []
+        };
+
+        let nodeValues = { 'start': 2, 'n1': 2, 'mid': 7, 'n2': 5, 'end': 20 };
+
+        let players = [];
+        let currentTurn = 0;
+        let diceValues = []; 
+        let selectedDiceIndices = []; 
+        let currentFormula = []; 
+        let maxTimeAllowed = 0; 
+        let timeLeft = 0;
+        let timerInterval = null;
+        const playerColors = ['#e63946', '#00b4d8', '#f4a261', '#9b5de5'];
+
+        let configRuleFlip = false;
+        let configRuleOneShot = false;
+        let configRuleReturn = false;
+
+        function toggleAdvancedPanel() {
+            document.getElementById('advancedPanel').classList.toggle('hidden');
+        }
+
+        function updatePlayerInputs() {
+            const count = parseInt(document.getElementById('playerCount').value);
+            const container = document.getElementById('playerNamesContainer');
+            container.innerHTML = '';
+            for (let i = 0; i < count; i++) {
+                container.innerHTML += `
+                    <div class="form-group">
+                        <label>特工 ${i+1} 代號:</label>
+                        <input type="text" id="pName${i}" value="特工_${String.fromCharCode(65+i)}" required>
+                    </div>
+                `;
+            }
+        }
+        updatePlayerInputs();
+
+        function flipSingleNode(nodeKey) {
+            if (['start', 'end'].includes(nodeKey)) return; 
+            const newNum = originalLaserNumbers[Math.floor(Math.random() * originalLaserNumbers.length)];
+            nodeValues[nodeKey] = newNum;
+            
+            const txtEl = document.getElementById(`val-${nodeKey}`);
+            if (txtEl) {
+                txtEl.innerText = newNum;
+                txtEl.classList.remove('flipped');
+                void txtEl.offsetWidth; 
+                txtEl.classList.add('flipped');
+            }
+        }
+
+        function shuffleAllMapNumbers() {
+            let pool = [...originalLaserNumbers];
+            for (let i = pool.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [pool[i], pool[j]] = [pool[j], pool[i]];
+            }
+            const randomNodes = ['LA1', 'LA2', 'LA3', 'RA1', 'RA2', 'RA3', 'mid', 'LB1', 'LB2', 'LB3', 'RB1', 'RB2', 'RB3', 'n2'];
+            randomNodes.forEach((nodeKey, index) => {
+                nodeValues[nodeKey] = pool[index % pool.length];
+                document.getElementById(`val-${nodeKey}`).innerText = nodeValues[nodeKey];
+            });
+            nodeValues['n1'] = Math.floor(Math.random() * 5) + 2; 
+            document.getElementById('val-n1').innerText = nodeValues['n1'];
+        }
+
+        function startGame() {
+            const count = parseInt(document.getElementById('playerCount').value);
+            maxTimeAllowed = parseInt(document.getElementById('timeLimit').value);
+
+            configRuleFlip = document.getElementById('ruleFlip').checked;
+            configRuleOneShot = document.getElementById('ruleOneShot').checked;
+            configRuleReturn = document.getElementById('ruleReturn').checked;
+
+            shuffleAllMapNumbers();
+
+            players = [];
+            for (let i = 0; i < count; i++) {
+                players.push({
+                    name: document.getElementById(`pName${i}`).value || `特工_${String.fromCharCode(65+i)}`,
+                    position: 'start', 
+                    color: playerColors[i],
+                    isEscaping: false 
+                });
+            }
+
+            document.getElementById('setupScreen').classList.add('hidden');
+            document.getElementById('gameScreen').classList.remove('hidden');
+            
+            if (configRuleFlip) document.getElementById('hud-r1').classList.add('active');
+            if (configRuleOneShot) document.getElementById('hud-r2').classList.add('active');
+            if (configRuleReturn) document.getElementById('hud-r3').classList.add('active');
+
+            Object.keys(nodeValues).forEach(nodeKey => {
+                const el = document.getElementById(`node-${nodeKey}`);
+                if(el) {
+                    const newEl = el.cloneNode(true);
+                    el.parentNode.replaceChild(newEl, el);
+                    newEl.addEventListener('click', () => {
+                        if (newEl.classList.contains('active-target')) {
+                            verifyCodeForNode(nodeKey);
+                        }
+                    });
+                }
+            });
+
+            renderBoard();
+            startTurn();
+        }
+
+        function renderBoard() {
+            Object.keys(nodeValues).forEach(key => {
+                const pool = document.getElementById(`pool-${key}`);
+                if (pool) pool.innerHTML = '';
+                const nodeEl = document.getElementById(`node-${key}`);
+                if (nodeEl) nodeEl.classList.remove('active-target');
+            });
+
+            players.forEach((player) => {
+                const pool = document.getElementById(`pool-${player.position}`);
+                if (pool) {
+                    let escClass = player.isEscaping ? ' escaping' : '';
+                    pool.innerHTML += `<div class="agent-pawn${escClass}" style="background-color:${player.color}">${player.name}</div>`;
+                }
+            });
+
+            const activePlayer = players[currentTurn];
+            let currentGraph = (configRuleReturn && activePlayer.isEscaping) ? backwardGraph : forwardGraph;
+            const possibleNextNodes = currentGraph[activePlayer.position] || [];
+            
+            if (diceValues.length > 0) {
+                possibleNextNodes.forEach(nodeKey => {
+                    const nodeEl = document.getElementById(`node-${nodeKey}`);
+                    if (nodeEl) nodeEl.classList.add('active-target');
+                });
+            }
+        }
+
+        function startTurn() {
+            clearInterval(timerInterval);
+            const player = players[currentTurn];
+            document.getElementById('currentAgentName').innerText = player.name;
+            document.getElementById('currentAgentName').style.color = player.color;
+            document.getElementById('escapingBadge').innerText = player.isEscaping ? "💰 (逃脫中!!)" : "";
+            document.getElementById('turnNotice').innerText = "請拋擲你的 6 顆特工骰子！";
+            
+            document.getElementById('rollBtn').classList.remove('hidden');
+            document.getElementById('endTurnBtn').classList.add('hidden');
+            document.getElementById('timerText').classList.add('hidden');
+            document.getElementById('timerBar').style.width = '0%';
+
+            diceValues = [];
+            selectedDiceIndices = [];
+            currentFormula = [];
+            renderDice();
+            updateDisplay();
+            renderBoard();
+        }
+
+        function rollAllDice() {
+            diceValues = [];
+            for (let i = 0; i < 6; i++) {
+                diceValues.push({ value: Math.floor(Math.random() * 9) + 1, used: false });
+            }
+            renderDice();
+            document.getElementById('rollBtn').classList.add('hidden');
+            document.getElementById('endTurnBtn').classList.remove('hidden');
+            document.getElementById('turnNotice').innerText = "點擊左側高亮黃框解碼！";
+
+            renderBoard();
+
+            if (maxTimeAllowed > 0) {
+                initiateTimer();
+            }
+        }
+
+        function handlePostSuccessDiceState() {
+            const hasUnused = diceValues.some(d => !d.used);
+            if (!hasUnused) {
+                alert("手牌骰子全數用盡，強迫換下一位特工！");
+                endTurn();
+                return;
+            }
+
+            // 【核心修正點】：規則二啟用時，不重滾骰子，僅清除當前算式快取，沿用剩下的骰子點數繼續前進
+            if (configRuleOneShot) {
+                selectedDiceIndices = [];
+                currentFormula = [];
+                renderDice();
+                updateDisplay();
+                document.getElementById('turnNotice').innerText = "突破成功！「落子無悔」生效：不可重滾，請用手中剩餘骰子繼續前進！";
+                renderBoard();
+                if (maxTimeAllowed > 0) {
+                    initiateTimer(); // 刷新時間，給玩家繼續思考
+                }
+                return;
+            }
+
+            // 普通模式：把沒用過的骰子重滾
+            diceValues.forEach(die => {
+                if (!die.used) {
+                    die.value = Math.floor(Math.random() * 9) + 1;
+                }
+            });
+            selectedDiceIndices = [];
+            currentFormula = [];
+            renderDice();
+            updateDisplay();
+            document.getElementById('turnNotice').innerText = "突破成功！其餘骰子已重新拋擲，請繼續前進！";
+            renderBoard();
+
+            if (maxTimeAllowed > 0) {
+                initiateTimer();
+            }
+        }
+
+        function verifyCodeForNode(nodeKey) {
+            if (currentFormula.length === 0) {
+                alert("請先選定骰子與符號組出算式，再點擊你想破解的黃框格子！");
+                return;
+            }
+
+            const targetNum = nodeValues[nodeKey];
+            let formulaStr = currentFormula.join('');
+            let result = 0;
+            
+            try {
+                result = eval(formulaStr);
+            } catch (e) {
+                alert("算式文法不完整，請檢查符號與括號！");
+                return;
+            }
+
+            if (Math.abs(result - targetNum) < 0.00001) {
+                alert(`🎯 密碼正確！成功解除防禦障礙 [ ${targetNum} ] ！`);
+                
+                selectedDiceIndices.forEach(idx => {
+                    diceValues[idx].used = true;
+                });
+
+                const previousPosition = players[currentTurn].position;
+                
+                players[currentTurn].position = nodeKey;
+
+                if (configRuleFlip && previousPosition !== 'start' && previousPosition !== 'end') {
+                    flipSingleNode(previousPosition);
+                }
+
+                if (configRuleReturn) {
+                    if (nodeKey === 'end' && !players[currentTurn].isEscaping) {
+                        players[currentTurn].isEscaping = true;
+                        alert(`💰 特工【${players[currentTurn].name}】成功奪取核心寶藏！博物館防禦全面重啟！請立刻原路殺回入口逃脫！`);
+                        endTurn();
+                        return;
+                    }
+                    if (nodeKey === 'start' && players[currentTurn].isEscaping) {
+                        clearInterval(timerInterval);
+                        alert(`🏆 史詩級勝利！特工【${players[currentTurn].name}】帶著寶藏完美折返並成功逃出博物館！`);
+                        location.reload();
+                        return;
+                    }
+                } else {
+                    if (nodeKey === 'end') {
+                        clearInterval(timerInterval);
+                        alert(`🏆 任務完美達成！特工【${players[currentTurn].name}】搶先奪取寶藏，贏得勝利！`);
+                        location.reload();
+                        return;
+                    }
+                }
+
+                // 處理骰子狀態與下一階段推進
+                handlePostSuccessDiceState();
+                
+            } else {
+                alert(`❌ 算式結果為 ${result}，防禦核心密碼是 ${targetNum}，請重新調整算式！`);
+            }
+        }
+
+        function renderDice() {
+            const area = document.getElementById('diceArea');
+            area.innerHTML = '';
+            diceValues.forEach((die, index) => {
+                let classList = 'die';
+                if (die.used) classList += ' used';
+                if (selectedDiceIndices.includes(index)) classList += ' selected';
+                area.innerHTML += `<div class="${classList}" onclick="selectDie(${index})">${die.value}</div>`;
+            });
+        }
+
+        function selectDie(index) {
+            if (diceValues[index].used) return;
+            const lastToken = currentFormula[currentFormula.length - 1];
+            if (lastToken && (!isNaN(lastToken) || lastToken === ')')) {
+                alert("請先選擇運算符號！"); return;
+            }
+            if (selectedDiceIndices.includes(index)) {
+                if (lastToken === diceValues[index].value.toString()) {
+                    selectedDiceIndices.pop(); currentFormula.pop();
+                }
+            } else {
+                selectedDiceIndices.push(index);
+                currentFormula.push(diceValues[index].value.toString());
+            }
+            renderDice(); updateDisplay();
+        }
+
+        function inputOp(op) {
+            if (diceValues.length === 0) return;
+            const lastToken = currentFormula[currentFormula.length - 1];
+            if (['+','-','*','/'].includes(op) && ['+','-','*','/'].includes(lastToken)) return;
+            currentFormula.push(op);
+            updateDisplay();
+        }
+
+        function clearCalc() {
+            selectedDiceIndices = []; currentFormula = []; renderDice(); updateDisplay();
+        }
+
+        function updateDisplay() {
+            const displayStr = currentFormula.join(' ').replace(/\*/g, '×').replace(/\//g, '÷');
+            document.getElementById('calcDisplay').innerText = displayStr || "0";
+        }
+
+        function endTurn() {
+            clearInterval(timerInterval);
+            currentTurn = (currentTurn + 1) % players.length;
+            startTurn();
+        }
+
+        function initiateTimer() {
+            clearInterval(timerInterval);
+            timeLeft = maxTimeAllowed;
+            const timerText = document.getElementById('timerText');
+            const timerBar = document.getElementById('timerBar');
+            
+            timerText.classList.remove('hidden');
+            timerText.innerText = `⏱ ${timeLeft}s`;
+            timerBar.style.width = '100%';
+
+            timerInterval = setInterval(() => {
+                timeLeft--;
+                timerText.innerText = `⏱ ${timeLeft}s`;
+                const percentage = (timeLeft / maxTimeAllowed) * 100;
+                timerBar.style.width = `${percentage}%`;
+                if (percentage < 33) timerBar.style.backgroundColor = '#ff0055';
+                else timerBar.style.backgroundColor = '#00f5d4';
+
+                if (timeLeft <= 0) {
+                    clearInterval(timerInterval);
+                    alert(`⏰ 時間到！特工 ${players[currentTurn].name} 超時換下一位！`);
+                    endTurn();
+                }
+            }, 1000);
+        }
+    </script>
+</body>
+</html>

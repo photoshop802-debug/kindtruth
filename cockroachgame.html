@@ -1,0 +1,748 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>蟑螂捕手 Kakerlakak - 絕對公平平衡版</title>
+    <style>
+        :root {
+            --bg-color: #f7ebd3;
+            --panel-bg: #fffbf2;
+            --wood-dark: #4a2c11;
+            --wood-light: #b87333;
+            --accent: #d35400;
+        }
+        body {
+            font-family: "PingFang TC", "Microsoft JhengHei", sans-serif;
+            background-color: var(--bg-color);
+            margin: 0;
+            padding: 15px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            user-select: none;
+        }
+        h1 {
+            color: var(--wood-dark);
+            margin: 0 0 10px 0;
+            font-size: 24px;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.1);
+        }
+        .screen {
+            display: none;
+            width: 100%;
+            max-width: 920px;
+            background: var(--panel-bg);
+            padding: 20px;
+            border-radius: 16px;
+            box-shadow: 0 6px 20px rgba(0,0,0,0.15);
+            box-sizing: border-box;
+        }
+        .active { display: block; }
+        
+        .setup-container {
+            max-width: 500px;
+            margin: 0 auto;
+        }
+        .setup-group { margin-bottom: 15px; }
+        label { display: block; font-weight: bold; margin-bottom: 5px; color: var(--wood-dark); }
+        select, input[type="text"] {
+            width: 100%; padding: 10px; border: 2px solid #b87333; border-radius: 8px; font-size: 16px; box-sizing: border-box;
+        }
+        .player-input-item { margin-bottom: 8px; display: flex; align-items: center; }
+        .player-input-item span { width: 80px; font-weight: bold; }
+        
+        .game-layout {
+            display: flex;
+            flex-direction: row;
+            justify-content: center;
+            align-items: flex-start;
+            gap: 20px;
+        }
+        
+        .board-wrapper {
+            position: relative;
+            width: 520px;
+            height: 520px;
+            background: #e67e22;
+            border: 16px solid var(--wood-dark);
+            border-radius: 12px;
+            box-shadow: inset 0 0 20px rgba(0,0,0,0.4), 0 4px 10px rgba(0,0,0,0.3);
+            box-sizing: border-box;
+            overflow: hidden;
+        }
+        canvas {
+            position: absolute;
+            top: 0; left: 0; z-index: 1;
+        }
+        
+        .utensils-layer {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            z-index: 2;
+        }
+        .utensil {
+            position: absolute;
+            transform-origin: center center;
+            transition: transform 0.15s ease-out;
+            cursor: pointer;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            box-sizing: border-box;
+            border-radius: 5px;
+        }
+        .utensil-inner {
+            width: 90%;
+            height: 35%;
+            border-radius: 6px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.4);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 14px;
+            font-weight: bold;
+            color: #222;
+            border: 1px solid #7f8c8d;
+        }
+        .utensil.knife .utensil-inner { background: #cbd5e1; border-left: 4px solid #64748b; }
+        .utensil.fork .utensil-inner { background: #94a3b8; border-right: 4px dashed #334155; }
+        .utensil.spoon .utensil-inner { background: #f1f5f9; border-radius: 12px; }
+        
+        .utensil.highlight {
+            background: rgba(241, 196, 15, 0.2);
+            border: 1px dashed #f1c40f;
+        }
+        .utensil.highlight .utensil-inner {
+            box-shadow: 0 0 12px #f1c40f;
+            border: 2px solid #e67e22;
+            animation: pulse 0.6s infinite alternate;
+        }
+        @keyframes pulse {
+            from { transform: scale(1); } to { transform: scale(1.08); }
+        }
+
+        .side-panel {
+            width: 320px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            box-sizing: border-box;
+        }
+        .status-box {
+            background: #fcf3cf;
+            padding: 12px;
+            border-radius: 8px;
+            border-left: 6px solid #f39c12;
+            text-align: center;
+        }
+        .timer-container {
+            width: 100%; height: 12px; background: #e0e0e0; border-radius: 6px; overflow: hidden;
+        }
+        .timer-bar {
+            height: 100%; width: 100%; background: #2ecc71; transition: width 0.1s linear;
+        }
+        
+        .dice-container {
+            background: #fff;
+            padding: 15px;
+            border-radius: 10px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 5px;
+        }
+        .dice-box {
+            width: 75px; height: 75px; background: #fffdf0;
+            border: 3px solid var(--wood-dark); border-radius: 14px;
+            display: flex; justify-content: center; align-items: center;
+            font-size: 34px; font-weight: bold; cursor: pointer;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.15);
+            transition: transform 0.1s;
+        }
+        .dice-box:active { transform: scale(0.92); }
+        .dice-box.disabled { background: #e2e8f0; cursor: not-allowed; box-shadow: none; }
+        
+        .switch-container {
+            background: #edf2f7;
+            padding: 10px;
+            border-radius: 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .switch-title { font-size: 13px; font-weight: bold; color: #4a5568; text-align: center; }
+        .btn-group { display: flex; gap: 5px; }
+        .switch-btn {
+            flex: 1; padding: 6px; font-size: 12px; font-weight: bold; border-radius: 6px; border: none; cursor: pointer; color: white; background: #a0aec0;
+        }
+        .switch-btn.active-on { background: #2ecc71; box-shadow: 0 0 8px #2ecc71; }
+        .switch-btn.active-turn { background: #f1c40f; box-shadow: 0 0 8px #f1c40f; color: #333; }
+        .switch-btn.active-off { background: #e74c3c; box-shadow: 0 0 8px #e74c3c; }
+
+        .scoreboard {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            max-height: 180px;
+            overflow-y: auto;
+        }
+        .score-card {
+            background: white; padding: 8px 12px; border-radius: 8px;
+            border-left: 5px solid #cbd5e1; display: flex; justify-content: space-between; align-items: center;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+        }
+        .score-card.active-turn { border-left-color: #2980b9; background: #ebf5fb; font-weight: bold; }
+        .tokens { color: #e74c3c; font-size: 15px; }
+
+        button.primary {
+            background-color: var(--accent); color: white; border: none; padding: 12px;
+            font-size: 16px; font-weight: bold; border-radius: 8px; cursor: pointer; width: 100%;
+        }
+        button.primary:hover { background-color: #b33900; }
+    </style>
+</head>
+<body>
+
+    <h1>🪳 蟑螂捕手 Kakerlakak (絕對公平平衡版)</h1>
+
+    <div id="setup-screen" class="screen active">
+        <div class="setup-container">
+            <h2>遊戲參數配置</h2>
+            <div class="setup-group">
+                <label for="player-count">選擇玩家人數：</label>
+                <select id="player-count" onchange="updatePlayerInputs()">
+                    <option value="2">2 人遊玩 (對角雙陷阱)</option>
+                    <option value="3">3 人遊玩</option>
+                    <option value="4" selected>4 人遊玩 (全開爭奪戰)</option>
+                </select>
+            </div>
+            
+            <div class="setup-group">
+                <label for="map-style">初始餐具佈置樣式（原版設計）：</label>
+                <select id="map-style">
+                    <option value="loop">迴圈迷宮 (圖4左上 - 同心圓防線)</option>
+                    <option value="grid" selected>九宮格迷宮 (圖4右上 - 標準密閉格局)</option>
+                    <option value="cross">十字星迷宮 (圖4左下 - 輻射防線)</option>
+                    <option value="heart">心型迷宮 (圖4右下 - 中央留空結構)</option>
+                </select>
+            </div>
+
+            <div class="setup-group">
+                <label for="turn-timer">每人思考擲骰時限：</label>
+                <select id="turn-timer">
+                    <option value="15">15 秒 (緊湊)</option>
+                    <option value="20" selected>20 秒 (標準)</option>
+                    <option value="30">30 秒</option>
+                </select>
+            </div>
+
+            <div class="setup-group">
+                <label>自訂玩家姓名：</label>
+                <div id="player-names-container"></div>
+            </div>
+
+            <button class="primary" onclick="startGame()">建立平衡圖板，釋放蟑螂！</button>
+        </div>
+    </div>
+
+    <div id="game-screen" class="screen">
+        <div class="game-layout">
+            
+            <div class="board-wrapper" id="board-area">
+                <canvas id="gameCanvas" width="488" height="488"></canvas>
+                <div id="utensils-layer" class="utensils-layer"></div>
+            </div>
+
+            <div class="side-panel">
+                <div class="status-box">
+                    <div id="current-player-text" style="font-size: 16px; font-weight: bold; color: #2c3e50;">Player 1</div>
+                    <div id="action-prompt" style="font-size: 13px; color: #7f8c8d; margin-top: 3px;">請擲骰子</div>
+                </div>
+
+                <div class="timer-container">
+                    <div id="timer-bar" class="timer-bar"></div>
+                </div>
+
+                <div class="dice-container">
+                    <div id="dice" class="dice-box" onclick="rollDice()">🎲</div>
+                    <span style="font-size: 11px; color: #666; font-weight: bold;">點擊此處滾動回合骰</span>
+                </div>
+
+                <div class="switch-container">
+                    <div class="switch-title">⚙️ 電子蟑螂馬達開關</div>
+                    <div class="btn-group">
+                        <button id="bug-on" class="switch-btn active-on" onclick="setBugMode('on')">啟動奔跑</button>
+                        <button id="bug-turn" class="switch-btn" onclick="setBugMode('turn')">原地打轉</button>
+                        <button id="bug-off" class="switch-btn" onclick="setBugMode('off')">關機睡覺</button>
+                    </div>
+                </div>
+
+                <div style="font-size: 13px; font-weight: bold; color: var(--wood-dark);">🏆 玩家指示物 (先達5分勝)：</div>
+                <div id="scoreboard" class="scoreboard"></div>
+
+                <button class="primary" style="background:#7f8c8d; font-size:13px; padding:8px;" onclick="resetBugToCenter()">🔄 重置蟑螂回中央</button>
+                <button class="primary" style="background:#e74c3c; font-size:13px; padding:8px;" onclick="backToMenu()">⬅️ 返回主選單</button>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        let players = [];
+        let currentPlayerIdx = 0;
+        let turnTimeLimit = 20;
+        let timeLeft = 20;
+        let timerInterval = null;
+        let gameActive = false;
+        let bugMode = 'on'; 
+
+        const DICE_SIDES = ['🔪', '🍴', '🥄', '🔪', '🍴', '❓'];
+        let hasRolled = false;
+        let currentDiceResult = null;
+
+        let cockroach = { x: 244, y: 244, vx: 2, vy: 1.5, radius: 9, angle: 0 };
+        let animationFrameId = null;
+
+        let utensils = [];
+        
+        // 【核心修改】將 4 個角落門口棒棒的長度、位置全部改成 100% 幾何鏡像對稱
+        // 內牆端點全部對稱收縮，在緊貼大邊框處精準留出 52 像素的絕對等寬通道大門
+        const fixedWalls = [
+            // 四邊最外圍大邊框
+            {x1: 24, y1: 24, x2: 464, y2: 24},
+            {x1: 464, y1: 24, x2: 464, y2: 464},
+            {x1: 464, y1: 464, x2: 24, y2: 464},
+            {x1: 24, y1: 464, x2: 24, y2: 24},
+            
+            // 左上陷阱 (Player 1) - 開口朝外緣
+            {x1: 24, y1: 76, x2: 56, y2: 76}, 
+            {x1: 76, y1: 24, x2: 76, y2: 56},
+            
+            // 右上陷阱 (Player 2) - 鏡像對齊
+            {x1: 432, y1: 76, x2: 464, y2: 76}, 
+            {x1: 412, y1: 24, x2: 412, y2: 56},
+            
+            // 左下陷阱 (Player 3) - 鏡像對齊
+            {x1: 24, y1: 412, x2: 56, y2: 412}, 
+            {x1: 76, y1: 432, x2: 76, y2: 464},
+            
+            // 右下陷阱 (Player 4) - 鏡像對齊
+            {x1: 432, y1: 412, x2: 464, y2: 412}, 
+            {x1: 412, y1: 432, x2: 412, y2: 464}
+        ];
+
+        // 【核心修改】將四個陷阱圓心的物理坐標調成完全對稱
+        // 四個家與牆角的距離、洞口尺寸及判定半徑均完全一模一樣
+        let traps = [
+            { id: 0, x: 48,  y: 48,  owner: null, color: '#e74c3c', name: '左上陷阱' },
+            { id: 1, x: 440, y: 48,  owner: null, color: '#3498db', name: '右上陷阱' },
+            { id: 2, x: 48,  y: 440, owner: null, color: '#2ecc71', name: '左下陷阱' },
+            { id: 3, x: 440, y: 440, owner: null, color: '#9b59b6', name: '右下陷阱' }
+        ];
+
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        function updatePlayerInputs() {
+            const count = parseInt(document.getElementById('player-count').value);
+            const container = document.getElementById('player-names-container');
+            container.innerHTML = '';
+            for (let i = 1; i <= count; i++) {
+                container.innerHTML += `
+                    <div class="player-input-item">
+                        <span>玩家 ${i}：</span>
+                        <input type="text" id="p-name-${i}" value="Player ${i}">
+                    </div>
+                `;
+            }
+        }
+        updatePlayerInputs();
+
+        function generateMapLayout(style) {
+            utensils = [];
+            const positions = [
+                {x: 135, y: 76,  t: 'knife'}, {x: 244, y: 76,  t: 'fork'},  {x: 353, y: 76,  t: 'spoon'},
+                {x: 135, y: 180, t: 'spoon'}, {x: 244, y: 180, t: 'knife'}, {x: 353, y: 180, t: 'fork'},
+                {x: 135, y: 284, t: 'fork'},  {x: 244, y: 284, t: 'spoon'}, {x: 353, y: 284, t: 'knife'},
+                {x: 135, y: 392, t: 'knife'}, {x: 244, y: 392, t: 'fork'},  {x: 353, y: 392, t: 'spoon'},
+                
+                {x: 76,  y: 135, t: 'fork'},  {x: 180, y: 135, t: 'spoon'}, {x: 284, y: 135, t: 'knife'}, {x: 392, y: 135, t: 'spoon'},
+                {x: 76,  y: 244, t: 'knife'}, {x: 180, y: 244, t: 'fork'},  {x: 284, y: 244, t: 'spoon'}, {x: 392, y: 244, t: 'knife'},
+                {x: 76,  y: 353, t: 'spoon'}, {x: 180, y: 353, t: 'knife'}, {x: 284, y: 353, t: 'fork'},  {x: 392, y: 353, t: 'fork'}
+            ];
+
+            let initAngles = [];
+            if (style === 'loop') {
+                initAngles = [
+                    0, 0, 0,  0, 90, 0,  0, 90, 0,  0, 0, 0,
+                    90, 90, 90, 90,  90, 0, 0, 90,  90, 90, 90, 90
+                ];
+            } else if (style === 'grid') {
+                initAngles = [
+                    0, 0, 0,  0, 0, 0,  0, 0, 0,  0, 0, 0,
+                    90, 90, 90, 90,  90, 90, 90, 90,  90, 90, 90, 90
+                ];
+            } else if (style === 'cross') {
+                initAngles = [
+                    90, 0, 90,  0, 90, 0,  0, 90, 0,  90, 0, 90,
+                    0, 90, 90, 0,  90, 0, 0, 90,  0, 90, 90, 0
+                ];
+            } else {
+                initAngles = [
+                    0, 90, 0,  90, 0, 90,  90, 0, 90,  0, 90, 0,
+                    90, 0, 0, 90,  0, 90, 90, 0,  90, 0, 0, 90
+                ];
+            }
+
+            for (let i = 0; i < positions.length; i++) {
+                utensils.push({
+                    id: i,
+                    x: positions[i].x,
+                    y: positions[i].y,
+                    type: positions[i].t,
+                    angle: initAngles[i] !== undefined ? initAngles[i] : 0,
+                    length: 76,
+                    width: 16
+                });
+            }
+        }
+
+        function renderUtensilsDOM() {
+            const layer = document.getElementById('utensils-layer');
+            layer.innerHTML = ''; 
+            
+            utensils.forEach(u => {
+                const uEl = document.createElement('div');
+                uEl.className = `utensil ${u.type}`;
+                uEl.id = `utensil-${u.id}`;
+                
+                uEl.style.width = `${u.length}px`;
+                uEl.style.height = `${u.length}px`;
+                uEl.style.left = `${u.x - u.length/2}px`;
+                uEl.style.top = `${u.y - u.length/2}px`;
+                uEl.style.transform = `rotate(${u.angle}deg)`;
+                
+                let icon = u.type === 'knife' ? '🔪' : (u.type === 'fork' ? '🍴' : '🥄');
+                uEl.innerHTML = `<div class="utensil-inner">${icon}</div>`;
+                
+                uEl.onclick = (e) => {
+                    e.stopPropagation();
+                    if (!hasRolled) return;
+                    
+                    if (uEl.classList.contains('highlight')) {
+                        u.angle = (u.angle + 90) % 360;
+                        uEl.style.transform = `rotate(${u.angle}deg)`;
+                        endTurn();
+                    }
+                };
+                layer.appendChild(uEl);
+            });
+        }
+
+        function setBugMode(mode) {
+            bugMode = mode;
+            document.getElementById('bug-on').className = 'switch-btn' + (mode==='on'?' active-on':'');
+            document.getElementById('bug-turn').className = 'switch-btn' + (mode==='turn'?' active-turn':'');
+            document.getElementById('bug-off').className = 'switch-btn' + (mode==='off'?' active-off':'');
+        }
+
+        function startGame() {
+            const count = parseInt(document.getElementById('player-count').value);
+            const mapStyle = document.getElementById('map-style').value;
+            turnTimeLimit = parseInt(document.getElementById('turn-timer').value);
+            
+            players = [];
+            for (let i = 1; i <= count; i++) {
+                players.push({
+                    id: i - 1,
+                    name: document.getElementById(`p-name-${i}`).value || `Player ${i}`,
+                    score: 0
+                });
+            }
+
+            traps.forEach(t => t.owner = null);
+            if (count === 2) {
+                traps[0].owner = players[0];
+                traps[3].owner = players[1];
+            } else {
+                for (let i = 0; i < count; i++) {
+                    traps[i].owner = players[i];
+                }
+            }
+
+            document.getElementById('setup-screen').classList.remove('active');
+            document.getElementById('game-screen').classList.add('active');
+            
+            currentPlayerIdx = 0;
+            generateMapLayout(mapStyle);
+            renderUtensilsDOM();
+            setBugMode('on');
+            
+            resetBugToCenter();
+            resetRound();
+            
+            gameActive = true;
+            if (animationFrameId) cancelAnimationFrame(animationFrameId);
+            updatePhysics();
+        }
+
+        function resetBugToCenter() {
+            cockroach.x = 244;
+            cockroach.y = 244;
+            let randAngle = Math.random() * Math.PI * 2;
+            cockroach.vx = Math.cos(randAngle) * 2.5;
+            cockroach.vy = Math.sin(randAngle) * 2.5;
+        }
+
+        function resetRound() {
+            hasRolled = false;
+            currentDiceResult = null;
+            document.getElementById('dice').innerText = '🎲';
+            document.getElementById('dice').classList.remove('disabled');
+            document.getElementById('action-prompt').innerText = '請點擊右方骰子';
+            document.getElementById('action-prompt').style.color = '#7f8c8d';
+
+            clearUtensilHighlights();
+            updateScoreboardDisplay();
+            startTurnTimer();
+        }
+
+        function startTurnTimer() {
+            clearInterval(timerInterval);
+            timeLeft = turnTimeLimit;
+            const bar = document.getElementById('timer-bar');
+            document.getElementById('current-player-text').innerText = `輪到：${players[currentPlayerIdx].name}`;
+            
+            timerInterval = setInterval(() => {
+                timeLeft -= 0.1;
+                if (timeLeft <= 0) {
+                    timeLeft = 0;
+                    clearInterval(timerInterval);
+                    autoSwitchPlayer();
+                }
+                let percentage = (timeLeft / turnTimeLimit) * 100;
+                bar.style.width = `${percentage}%`;
+                bar.style.backgroundColor = percentage < 30 ? '#e74c3c' : '#2ecc71';
+            }, 100);
+        }
+
+        function autoSwitchPlayer() {
+            currentPlayerIdx = (currentPlayerIdx + 1) % players.length;
+            resetRound();
+        }
+
+        function rollDice() {
+            if (hasRolled) return;
+            let randIdx = Math.floor(Math.random() * DICE_SIDES.length);
+            currentDiceResult = DICE_SIDES[randIdx];
+            
+            document.getElementById('dice').innerText = currentDiceResult;
+            document.getElementById('dice').classList.add('disabled');
+            hasRolled = true;
+
+            document.getElementById('action-prompt').innerText = '請在左圖點選高亮餐具旋轉';
+            document.getElementById('action-prompt').style.color = '#d35400';
+
+            highlightUtensils(currentDiceResult);
+        }
+
+        function highlightUtensils(diceResult) {
+            clearUtensilHighlights();
+            let targetType = '';
+            if (diceResult === '🔪') targetType = 'knife';
+            if (diceResult === '🍴') targetType = 'fork';
+            if (diceResult === '🥄') targetType = 'spoon';
+            
+            utensils.forEach(u => {
+                if (diceResult === '❓' || u.type === targetType) {
+                    const el = document.getElementById(`utensil-${u.id}`);
+                    if (el) el.classList.add('highlight');
+                }
+            });
+        }
+
+        function clearUtensilHighlights() {
+            document.querySelectorAll('.utensil').forEach(el => el.classList.remove('highlight'));
+        }
+
+        function endTurn() {
+            clearUtensilHighlights();
+            currentPlayerIdx = (currentPlayerIdx + 1) % players.length;
+            resetRound();
+        }
+
+        function updateScoreboardDisplay() {
+            const container = document.getElementById('scoreboard');
+            container.innerHTML = '';
+            players.forEach(p => {
+                let isActive = p.id === players[currentPlayerIdx].id ? 'active-turn' : '';
+                let assignedTraps = traps.filter(t => t.owner && t.owner.id === p.id).map(t => t.name).join('/');
+                if(!assignedTraps) assignedTraps = "封鎖防守";
+                let tokens = '🪳'.repeat(p.score);
+                container.innerHTML += `
+                    <div class="score-card ${isActive}">
+                        <span><strong>${p.name}</strong> <small>(${assignedTraps})</small></span>
+                        <span class="tokens">${tokens || '0'}</span>
+                    </div>
+                `;
+            });
+        }
+
+        function getLineDistance(px, py, x1, y1, x2, y2) {
+            let A = px - x1; let B = py - y1; let C = x2 - x1; let D = y2 - y1;
+            let dot = A * C + B * D; let lenSq = C * C + D * D;
+            let param = lenSq !== 0 ? dot / lenSq : -1;
+            let xx, yy;
+            if (param < 0) { xx = x1; yy = y1; }
+            else if (param > 1) { xx = x2; yy = y2; }
+            else { xx = x1 + param * C; yy = y1 + param * D; }
+            let dx = px - xx; let dy = py - yy;
+            return { dist: Math.sqrt(dx*dx + dy*dy), xx: xx, yy: yy };
+        }
+
+        function updatePhysics() {
+            if (!gameActive) return;
+
+            if (bugMode === 'on') {
+                cockroach.vx += (Math.random() - 0.5) * 0.5;
+                cockroach.vy += (Math.random() - 0.5) * 0.5;
+
+                let speed = Math.sqrt(cockroach.vx*cockroach.vx + cockroach.vy*cockroach.vy);
+                if (speed > 3.5) { cockroach.vx = (cockroach.vx/speed)*3.2; cockroach.vy = (cockroach.vy/speed)*3.2; }
+                if (speed < 1.5) { cockroach.vx *= 1.2; cockroach.vy *= 1.2; }
+
+                cockroach.x += cockroach.vx;
+                cockroach.y += cockroach.vy;
+            } else if (bugMode === 'turn') {
+                cockroach.angle += 0.25;
+                cockroach.x += (Math.random() - 0.5) * 0.6;
+                cockroach.y += (Math.random() - 0.5) * 0.6;
+            }
+
+            fixedWalls.forEach(w => {
+                let res = getLineDistance(cockroach.x, cockroach.y, w.x1, w.y1, w.x2, w.y2);
+                if (res.dist < cockroach.radius + 2) {
+                    let dx = cockroach.x - res.xx; let dy = cockroach.y - res.yy;
+                    let normX = dx / (res.dist || 1); let normY = dy / (res.dist || 1);
+                    cockroach.x = res.xx + normX * (cockroach.radius + 3);
+                    cockroach.y = res.yy + normY * (cockroach.radius + 3);
+                    let dot = cockroach.vx * normX + cockroach.vy * normY;
+                    cockroach.vx -= 2 * dot * normX; cockroach.vy -= 2 * dot * normY;
+                }
+            });
+
+            utensils.forEach(u => {
+                let rad = (u.angle * Math.PI) / 180;
+                let halfL = u.length / 2;
+                let x1 = u.x - Math.cos(rad) * halfL; let y1 = u.y - Math.sin(rad) * halfL;
+                let x2 = u.x + Math.cos(rad) * halfL; let y2 = u.y + Math.sin(rad) * halfL;
+
+                let res = getLineDistance(cockroach.x, cockroach.y, x1, y1, x2, y2);
+                if (res.dist < cockroach.radius + u.width/2) {
+                    let dx = cockroach.x - res.xx; let dy = cockroach.y - res.yy;
+                    let normX = dx / (res.dist || 1); let normY = dy / (res.dist || 1);
+                    
+                    cockroach.x = res.xx + normX * (cockroach.radius + u.width/2 + 1);
+                    cockroach.y = res.yy + normY * (cockroach.radius + u.width/2 + 1);
+
+                    let dot = cockroach.vx * normX + cockroach.vy * normY;
+                    cockroach.vx -= 2 * dot * normX; cockroach.vy -= 2 * dot * normY;
+                }
+            });
+
+            if (bugMode === 'on') {
+                traps.forEach(t => {
+                    let dx = cockroach.x - t.x; let dy = cockroach.y - t.y;
+                    let dist = Math.sqrt(dx*dx + dy*dy);
+                    if (dist < 18) {
+                        if (t.owner) {
+                            alert(`🎉 哇！蟑螂掉進了【${t.name}】！\n擁有者 [${t.owner.name}] 獲得 1 枚蟑螂指示物！`);
+                            t.owner.score += 1;
+                            if (t.owner.score >= 5) {
+                                alert(`🏆 遊戲結束！【${t.owner.name}】率先抓到 5 隻蟑螂，贏得最終勝利！`);
+                                backToMenu();
+                                return;
+                            }
+                        } else {
+                            alert(`🪳 蟑螂掉進了封鎖的無人防守區 (${t.name})！`);
+                        }
+                        resetBugToCenter(); 
+                        resetRound();
+                    }
+                });
+            }
+
+            drawCanvas();
+            animationFrameId = requestAnimationFrame(updatePhysics);
+        }
+
+        function drawCanvas() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            ctx.fillStyle = "#f5b041";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            ctx.strokeStyle = "#4a2c11";
+            ctx.lineWidth = 4;
+            ctx.strokeRect(24, 24, 440, 440);
+
+            ctx.beginPath();
+            fixedWalls.forEach(w => {
+                ctx.moveTo(w.x1, w.y1); ctx.lineTo(w.x2, w.y2);
+            });
+            ctx.strokeStyle = "#7e5109"; 
+            ctx.lineWidth = 6;
+            ctx.stroke();
+
+            traps.forEach(t => {
+                ctx.beginPath();
+                ctx.arc(t.x, t.y, 20, 0, Math.PI * 2);
+                if (t.owner) {
+                    ctx.fillStyle = "#1a252f"; 
+                    ctx.strokeStyle = t.color;
+                    ctx.lineWidth = 3;
+                } else {
+                    ctx.fillStyle = "#7f8c8d"; 
+                    ctx.strokeStyle = "#95a5a6";
+                    ctx.lineWidth = 2;
+                }
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.fillStyle = "#ffffff";
+                ctx.font = "bold 9px sans-serif";
+                ctx.textAlign = "center";
+                ctx.fillText(t.owner ? t.owner.name : "封鎖", t.x, t.y + 3);
+            });
+
+            ctx.save();
+            ctx.translate(cockroach.x, cockroach.y);
+            let angle = bugMode === 'on' ? Math.atan2(cockroach.vy, cockroach.vx) : cockroach.angle;
+            ctx.rotate(angle);
+
+            ctx.fillStyle = "#e67e22";
+            ctx.fillRect(-11, -6, 18, 12);
+
+            ctx.beginPath();
+            ctx.ellipse(0, 0, 11, 6, 0, 0, Math.PI * 2);
+            ctx.fillStyle = "#111111"; ctx.fill();
+            
+            ctx.beginPath();
+            ctx.ellipse(-2, 0, 7, 3, 0, 0, Math.PI * 2);
+            ctx.fillStyle = "#ff6b6b"; ctx.fill();
+
+            ctx.restore();
+        }
+
+        function backToMenu() {
+            gameActive = false;
+            clearInterval(timerInterval);
+            if (animationFrameId) cancelAnimationFrame(animationFrameId);
+            document.getElementById('setup-screen').className = "screen active";
+            document.getElementById('game-screen').className = "screen";
+        }
+    </script>
+</body>
+</html>

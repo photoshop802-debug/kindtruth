@@ -1,0 +1,742 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🏴‍☠️ 亡者神抽 Dead Man's Draw 🏴‍☠️</title>
+    <style>
+        :root {
+            --bg-color: #140d07;
+            --card-bg: #f2dec2;
+            --panel-bg: #2d1e15;
+            --panel-active: #4a3222;
+            --text-light: #f5eedc;
+            --accent: #e5ad35;
+            --danger: #d94541;
+        }
+        body {
+            font-family: 'Microsoft JhengHei', sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-light);
+            margin: 0; padding: 20px;
+            display: flex; flex-direction: column; align-items: center;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+        h1 { margin: 10px 0; color: var(--accent); font-size: 32px; text-shadow: 3px 3px 6px #000; letter-spacing: 2px; }
+        
+        /* 遊戲初始設定 */
+        #setup-panel {
+            background: var(--panel-bg);
+            padding: 25px; border-radius: 12px; margin-bottom: 20px;
+            box-shadow: 0 8px 16px rgba(0,0,0,0.6); text-align: center;
+            width: 90%; max-width: 650px; border: 1px solid #443;
+        }
+        .name-input-group {
+            display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin: 15px 0;
+        }
+        .name-input-group input {
+            padding: 8px; border-radius: 4px; border: 1px solid #555; background: #1a120b; color: #fff; font-size: 14px;
+        }
+        button {
+            background: linear-gradient(135deg, #f3c66f, var(--accent));
+            color: #111; border: none; padding: 10px 24px; font-weight: bold;
+            border-radius: 6px; cursor: pointer; margin: 5px; font-size: 16px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3); transition: 0.2s;
+        }
+        button:hover { transform: translateY(-2px); background: #fff; box-shadow: 0 6px 10px rgba(0,0,0,0.4); }
+        button:disabled { background: #444; color: #888; cursor: not-allowed; transform: none; box-shadow: none; }
+
+        /* 主遊戲容器 */
+        #game-container { display: none; width: 100%; max-width: 1300px; flex-direction: column; gap: 20px; }
+        
+        /* 畫面爆掉震動特效 */
+        .bust-flash { animation: shakeAndFlash 0.5s ease-in-out; }
+        @keyframes shakeAndFlash {
+            0%, 100% { transform: translate(0, 0); background-color: var(--bg-color); }
+            10%, 30%, 50%, 70%, 90% { transform: translate(-10px, 0); background-color: #400; }
+            20%, 40%, 60%, 80% { transform: translate(10px, 0); }
+        }
+
+        #status-bar {
+            background: var(--panel-bg); padding: 15px 25px; border-radius: 8px;
+            display: flex; justify-content: space-between; align-items: center;
+            font-size: 22px; font-weight: bold; border-left: 8px solid var(--accent);
+            box-shadow: 0 4px 8px rgba(0,0,0,0.4);
+        }
+
+        /* 桌子與中央區域 */
+        #table-zone {
+            display: grid; grid-template-columns: 160px 1fr 160px; gap: 20px;
+            background: #231710; padding: 20px; border-radius: 12px;
+            box-shadow: inset 0 0 30px rgba(0,0,0,0.9); min-height: 240px;
+        }
+        .pile {
+            background: rgba(0,0,0,0.4); border: 2px dashed #654; border-radius: 8px;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            padding: 15px; text-align: center; font-size: 18px; color: #b5a494;
+        }
+        .pile-count { font-size: 36px; font-weight: bold; margin-top: 10px; color: var(--accent); }
+
+        /* 翻牌展示區 */
+        #play-area {
+            display: flex; flex-wrap: wrap; gap: 15px; align-content: center;
+            justify-content: center; background: rgba(255,255,255,0.03);
+            border-radius: 8px; padding: 15px; min-height: 160px;
+        }
+
+        /* 放大與美化後的卡牌樣式 */
+        .card {
+            width: 95px; height: 140px; background: var(--card-bg); color: #111;
+            border-radius: 8px; display: flex; flex-direction: column; justify-content: space-between;
+            padding: 10px; box-sizing: border-box; font-weight: bold; position: relative;
+            box-shadow: 4px 4px 10px rgba(0,0,0,0.6); border: 3px solid #fff;
+            animation: cardPop 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        @keyframes cardPop { from { transform: scale(0.5) translateY(30px); opacity: 0; } to { transform: scale(1) translateY(0); opacity: 1; } }
+        
+        /* 10種花色專屬強烈色彩 */
+        .card.suit-anchor { background: linear-gradient(135deg, #cfd9df, #e2ebf0); border-color: #90a4ae; }
+        .card.suit-cannon { background: linear-gradient(135deg, #ff758c, #ff7eb3); border-color: #c62828; color: #fff; }
+        .card.suit-hook { background: linear-gradient(135deg, #fbc2eb, #a6c1ee); border-color: #7e57c2; }
+        .card.suit-chest { background: linear-gradient(135deg, #f6d365, #fda085); border-color: #ef6c00; }
+        .card.suit-key { background: linear-gradient(135deg, #f6e05e, #ecc94b); border-color: #b7791f; }
+        .card.suit-mermaid { background: linear-gradient(135deg, #84fab0, #8fd3f4); border-color: #2e7d32; }
+        .card.suit-kraken { background: linear-gradient(135deg, #30cfd0, #330867); border-color: #4527a0; color: #fff; }
+        .card.suit-map { background: linear-gradient(135deg, #ff9a9e, #fecfef); border-color: #ad1457; }
+        .card.suit-oracle { background: linear-gradient(135deg, #f093fb, #f5576c); border-color: #6a1b9a; color: #fff; }
+        .card.suit-sword { background: linear-gradient(135deg, #96fbc4, #f9f586); border-color: #37474f; }
+
+        .card-suit { font-size: 26px; text-align: center; margin-top: 5px; }
+        .card-name { font-size: 15px; text-align: center; font-weight: 900; }
+        .card-val { font-size: 32px; text-align: center; margin-bottom: 5px; text-shadow: 1px 1px 2px rgba(255,255,255,0.6); }
+
+        /* 歷史訊息紀錄 */
+        #log-panel {
+            background: #0f0b08; padding: 12px; border-radius: 8px;
+            height: 100px; overflow-y: auto; font-size: 14px; color: #dfd5c6;
+            border: 1px solid #432; box-shadow: inset 0 0 10px #000;
+        }
+        .log-entry { margin-bottom: 4px; line-height: 1.4; }
+        .log-effect { color: #f368e0; font-weight: bold; }
+        .log-bust { color: var(--danger); font-weight: bold; }
+
+        /* 玩家區域與實體堆疊(Overlap)效果 */
+        #players-zone { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; }
+        .player-board {
+            background: var(--panel-bg); padding: 15px; border-radius: 10px;
+            box-shadow: 0 6px 12px rgba(0,0,0,0.4); border: 2px solid transparent;
+            transition: 0.3s;
+        }
+        .player-board.active { border-color: var(--accent); box-shadow: 0 0 20px rgba(229,173,53,0.4); background: var(--panel-active); }
+        .player-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #543; padding-bottom: 8px; margin-bottom: 12px; }
+        .player-name { font-weight: bold; font-size: 20px; color: #fff; }
+        .player-score { color: var(--accent); font-weight: bold; font-size: 22px; text-shadow: 1px 1px 2px #000; }
+        .player-role { font-size: 12px; color: #bdc3c7; background: rgba(0,0,0,0.2); padding: 3px 6px; border-radius: 4px; margin-bottom: 10px; }
+        
+        /* 仿實體桌遊卡牌疊放效果區 */
+        .bank-grid { display: flex; flex-wrap: wrap; gap: 15px; min-height: 160px; }
+        .bank-column {
+            display: flex; flex-direction: column; position: relative;
+            width: 55px; min-height: 140px; margin-bottom: 20px;
+        }
+        .bank-card-mini {
+            width: 55px; height: 80px; border-radius: 4px; border: 1.5px solid #fff;
+            box-shadow: 2px 2px 5px rgba(0,0,0,0.4); display: flex; flex-direction: column;
+            justify-content: space-between; padding: 3px; box-sizing: border-box;
+            font-weight: bold; font-size: 11px; position: absolute; left: 0;
+        }
+        /* 利用 js 動態計算頂部偏移量來達成重疊(Overlap) */
+        .bank-column-title {
+            text-align: center; font-size: 12px; font-weight: bold; margin-top: 105px;
+            background: rgba(0,0,0,0.4); padding: 2px; border-radius: 3px; width: 100%;
+        }
+
+        /* 互動選擇彈窗模態框 */
+        #choice-modal {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.85); z-index: 1000; justify-content: center; align-items: center;
+        }
+        .modal-content {
+            background: var(--panel-bg); padding: 30px; border-radius: 12px;
+            max-width: 500px; width: 90%; border: 2px solid var(--accent); text-align: center;
+        }
+        .modal-title { font-size: 22px; font-weight: bold; margin-bottom: 15px; color: var(--accent); }
+        .modal-options { display: flex; flex-direction: column; gap: 10px; margin-top: 20px; max-height: 250px; overflow-y: auto; }
+        .opt-btn { background: #4a3222; color: #fff; border: 1px solid #654; padding: 12px; border-radius: 6px; font-size: 16px; text-align: left; }
+        .opt-btn:hover { background: var(--accent); color: #000; }
+
+        /* 底部圖鑑百科說明 */
+        #encyclopedia {
+            width: 100%; max-width: 1300px; margin-top: 40px; background: var(--panel-bg);
+            border-radius: 12px; padding: 20px; box-box-sizing: border-box; border: 1px solid #432;
+        }
+        #encyclopedia h2 { color: var(--accent); margin-top: 0; border-bottom: 2px solid #543; padding-bottom: 10px; }
+        .wiki-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 15px; }
+        .wiki-item { background: rgba(0,0,0,0.3); padding: 12px; border-radius: 6px; border-left: 4px solid var(--accent); }
+        .wiki-suit { font-size: 18px; font-weight: bold; margin-bottom: 5px; display: flex; gap: 5px; align-items: center; }
+        .wiki-desc { font-size: 13px; color: #ccc; line-height: 1.4; }
+    </style>
+</head>
+<body>
+
+    <h1>🏴‍☠️ 亡者神抽 Dead Man's Draw 🏴‍☠️</h1>
+
+    <!-- 初始玩家設定面板 -->
+    <div id="setup-panel">
+        <h3 style="margin-top:0;">⚓ 啟航準備 ⚓</h3>
+        <label style="font-size:16px;">選擇海盜人數：</label>
+        <select id="player-count" onchange="generateNameInputs()" style="padding: 5px; font-size:16px;">
+            <option value="2">2 人對決</option>
+            <option value="3" selected>3 人爭霸</option>
+            <option value="4">4 人大亂鬥</option>
+        </select>
+        <label style="margin-left: 20px; font-size:16px;">
+            <input type="checkbox" id="enable-roles" checked> 啟用不對稱角色能力
+        </label>
+        
+        <div class="name-input-group" id="name-inputs-container">
+            <!-- 動態生成姓名輸入框 -->
+        </div>
+        <button onclick="initGame()" style="padding: 12px 40px; font-size: 18px;">劃槳開局！</button>
+    </div>
+
+    <!-- 遊戲主畫面 -->
+    <div id="game-container">
+        <div id="status-bar">
+            <div id="current-turn-display">正在讀取航線...</div>
+            <div id="action-buttons">
+                <button id="btn-draw" onclick="playerDraw()">🎲 翻牌 (Draw)</button>
+                <button id="btn-bank" onclick="playerBank()">💰 停手收牌 (Bank)</button>
+            </div>
+        </div>
+
+        <!-- 中央桌面區 -->
+        <div id="table-zone">
+            <div class="pile" style="background: linear-gradient(to bottom, #2c3e50, #3498db);">
+                <div>⚓ 補給抽牌堆</div>
+                <div class="pile-count" id="deck-count">0</div>
+            </div>
+            <div id="play-area"></div>
+            <div class="pile" style="background: linear-gradient(to bottom, #34495e, #7f8c8d);">
+                <div>💀 海之棄牌堆</div>
+                <div class="pile-count" id="discard-count">0</div>
+            </div>
+        </div>
+
+        <div id="log-panel"></div>
+        <div id="players-zone"></div>
+    </div>
+
+    <!-- 抉擇指派彈窗模態框 -->
+    <div id="choice-modal">
+        <div class="modal-content">
+            <div class="modal-title" id="modal-title-text">請指派效果目標</div>
+            <div id="modal-desc" style="font-size:14px; color:#aaa; margin-bottom:10px;"></div>
+            <div class="modal-options" id="modal-options-list"></div>
+        </div>
+    </div>
+
+    <!-- 底部 10 大花色能力圖鑑說明 -->
+    <div id="encyclopedia">
+        <h2>📜 皇家海盜花色秘笈 (10大能力圖鑑)</h2>
+        <div class="wiki-grid">
+            <div class="wiki-item"><div class="wiki-suit">⚓ 錨 (Anchor)</div><div class="wiki-desc">防線卡。翻開時立即為前半段的安全卡牌上鎖。即使後續貪心爆掉，錨點之前的牌也能安然全數收回。</div></div>
+            <div class="wiki-item"><div class="wiki-suit">💥 大砲 (Cannon)</div><div class="wiki-desc">破壞卡。翻開時可【自訂指定】一名對手，將其銀行區最高分（最上面）的一張精準摧毀至棄牌堆。</div></div>
+            <div class="wiki-item"><div class="wiki-suit">🪝 鐵鉤 (Hook)</div><div class="wiki-desc">回收卡。可【自訂選擇】自己銀行內的一張卡，拉回翻牌路徑中，並能當場再度觸發該卡牌的全部能力。</div></div>
+            <div class="wiki-item"><div class="wiki-suit">🧰 寶箱 (Chest)</div><div class="wiki-desc">財富卡。當回合成功停手收牌時，能從棄牌堆中撈取等同於翻牌路徑中卡牌數量的額外盲抽獎勵。</div></div>
+            <div class="wiki-item"><div class="wiki-suit">🔑 鑰匙 (Key)</div><div class="wiki-desc">連動卡。若成功收牌且路徑中【同時存在寶箱與鑰匙】，寶箱從棄牌堆撈回的獎勵卡牌數量將直接「翻倍」！</div></div>
+            <div class="wiki-item"><div class="wiki-suit">🧜‍♀️ 美人魚 (Mermaid)</div><div class="wiki-desc">聲望卡。雖然翻開時沒有任何主動干擾特技，但是基礎數值高達 4~9 點，是最終衝高總和得分的關鍵。</div></div>
+            <div class="wiki-item"><div class="wiki-suit">🐙 海怪 (Kraken)</div><div class="wiki-desc">天譴卡。詛咒纏身！翻開時強制鎖死停手按鈕，玩家【必須再強迫連抽2張】才能重獲自由，極易連鎖引爆。</div></div>
+            <div class="wiki-item"><div class="wiki-suit">📜 地圖 (Map)</div><div class="wiki-desc">羅盤卡。翻開時能洞察棄牌堆，玩家可【自訂挑选】棄牌堆中現存的一張心儀花色加入翻牌路徑中。</div></div>
+            <div class="wiki-item"><div class="wiki-suit">🔮 水晶球 (Oracle)</div><div class="wiki-desc">占星卡。翻開時能偷看命運抽牌堆最頂端的一張（或多張）牌，得知資訊後再決定要冒險翻牌還是停手。</div></div>
+            <div class="wiki-item"><div class="wiki-suit">⚔️ 劍 (Sword)</div><div class="wiki-desc">掠奪卡。翻開時可【自訂指定】一名肥沃的對手，將其銀行區最高分的一張牌直接搶奪進自己的翻牌路徑。</div></div>
+        </div>
+    </div>
+
+    <script>
+        const SUITS = {
+            anchor:  { name: '錨', label: '⚓' },
+            cannon:  { name: '大砲', label: '💥' },
+            hook:    { name: '鐵鉤', label: '🪝' },
+            chest:   { name: '寶箱', label: '🧰' },
+            key:     { name: '鑰匙', label: '🔑' },
+            mermaid: { name: '美人魚', label: '🧜‍♀️' },
+            kraken:  { name: '海怪', label: '🐙' },
+            map:     { name: '地圖', label: '📜' },
+            oracle:  { name: '水晶球', label: '🔮' },
+            sword:   { name: '劍', label: '⚔️' }
+        };
+
+        const ROLES = [
+            { name: "札哈菈 (解密客)", desc: "水晶球能力強化，可一口氣偷看頂端3張牌" },
+            { name: "愛劍爵士 (海妖眷顧)", desc: "遭遇海怪時能直接免疫強迫翻牌，自由停手" },
+            { name: "海盜柯西爾 (煉金術士)", desc: "當寶箱收牌結算成功時，棄牌堆盲抽獎勵再加1張" },
+            { name: "愛劍爵士 (金鱗美人魚)", desc: "終局算分時，若銀行存有美人魚，該花色總分額外加5分" }
+        ];
+
+        let deck = [], discardPile = [], playArea = [], players = [];
+        let activePlayerIdx = 0, isRolesEnabled = false, krakenForcedDraws = 0;
+        let hasAnchorTriggered = false, anchorSafeCards = [];
+
+        // 初始化姓名輸入框
+        function generateNameInputs() {
+            const count = parseInt(document.getElementById('player-count').value);
+            const container = document.getElementById('name-inputs-container');
+            container.innerHTML = '';
+            const defaultNames = ["鐵鉤船長", "獨眼紅鬍子", "黑鬍子蒂奇", "蕾貝卡船長"];
+            for(let i=0; i<count; i++) {
+                container.innerHTML += `<input type="text" id="p-name-${i}" value="${defaultNames[i]}" placeholder="輸入玩家 ${i+1} 名字">`;
+            }
+        }
+        window.onload = generateNameInputs;
+
+        // 初始化遊戲
+        function initGame() {
+            const count = parseInt(document.getElementById('player-count').value);
+            isRolesEnabled = document.getElementById('enable-roles').checked;
+            
+            players = [];
+            let shuffledRoles = [...ROLES].sort(() => Math.random() - 0.5);
+            for(let i=0; i<count; i++) {
+                let inputName = document.getElementById(`p-name-${i}`).value.trim();
+                players.push({
+                    id: i,
+                    name: inputName || `海盜 ${i+1}`,
+                    role: isRolesEnabled ? shuffledRoles[i % shuffledRoles.length] : null,
+                    bank: {}
+                });
+            }
+
+            deck = []; discardPile = []; playArea = [];
+            krakenForcedDraws = 0; hasAnchorTriggered = false; anchorSafeCards = [];
+
+            // 設置基礎牌組共 60 張
+            Object.keys(SUITS).forEach(suit => {
+                let minVal = (suit === 'mermaid') ? 4 : 2;
+                discardPile.push({ suit: suit, val: minVal }); // 最小丟棄
+                let maxVal = (suit === 'mermaid') ? 9 : 7;
+                for(let v = minVal + 1; v <= maxVal; v++) {
+                    deck.push({ suit: suit, val: v });
+                }
+            });
+
+            deck.sort(() => Math.random() - 0.5);
+            discardPile.sort(() => Math.random() - 0.5);
+            activePlayerIdx = 0;
+            
+            document.getElementById('setup-panel').style.display = 'none';
+            document.getElementById('game-container').style.display = 'flex';
+            
+            log("⚓ 遊戲正式啟航！小數值首發棄牌洗入完畢。");
+            startTurn();
+        }
+
+        function startTurn() {
+            playArea = []; krakenForcedDraws = 0; hasAnchorTriggered = false; anchorSafeCards = [];
+            document.getElementById('btn-bank').disabled = false;
+            log(`▶ 輪到 【${players[activePlayerIdx].name}】 的劫掠回合。`);
+            updateUI();
+        }
+
+        // 翻牌
+        function playerDraw() {
+            if (deck.length === 0) { endGame(); return; }
+
+            let card = deck.pop();
+            log(`🎲 翻開：[ ${SUITS[card.suit].label} ${SUITS[card.suit].name} (${card.val}) ]`);
+
+            let isBust = playArea.some(c => c.suit === card.suit);
+            playArea.push(card);
+
+            if (isBust) {
+                triggerBustEffect(card.suit);
+                return;
+            }
+
+            if (krakenForcedDraws > 0) {
+                krakenForcedDraws--;
+                log(`🐙 海怪詛咒扣減：還需要強迫翻牌 ${krakenForcedDraws} 次！`);
+            }
+
+            handleCardEffect(card);
+        }
+
+        // 爆掉的聲光特效
+        function triggerBustEffect(suitName) {
+            log(`<span class="log-bust">💥💥 爆掉了！！</span> 翻到重複花色 [${SUITS[suitName].name}]！`);
+            
+            // 1. 畫面閃爍震動特效
+            const container = document.getElementById('game-container');
+            container.classList.add('bust-flash');
+            setTimeout(() => container.classList.remove('bust-flash'), 500);
+
+            // 2. 瀏覽器音效合成 (免外接音檔爆開聲)
+            if ('speechSynthesis' in window) {
+                let msg = new SpeechSynthesisUtterance(`爆掉啦`);
+                msg.rate = 1.2; window.speechSynthesis.speak(msg);
+            }
+
+            // 結算
+            if (hasAnchorTriggered) {
+                log(`⚓ 觸發錨點保護！保留錨點前的所有安全卡牌。`);
+                collectCards(anchorSafeCards);
+                let unsafeCards = playArea.filter(c => !anchorSafeCards.includes(c));
+                discardPile.push(...unsafeCards);
+            } else {
+                discardPile.push(...playArea);
+            }
+            playArea = [];
+            setTimeout(nextTurn, 1000);
+        }
+
+        // 核心花色效果處理 (玩家手動指派)
+        function handleCardEffect(card) {
+            let p = players[activePlayerIdx];
+            
+            switch (card.suit) {
+                case 'anchor':
+                    hasAnchorTriggered = true;
+                    anchorSafeCards = [...playArea];
+                    log(`<span class="log-effect">⚓ 錨點鎖定：</span> 此刻前的卡牌已安全。`);
+                    updateUI();
+                    break;
+                case 'kraken':
+                    if (p.role && p.role.name.includes("海妖眷顧")) {
+                        log(`🛡️ 角色【海妖眷顧】發動！直接無視海怪強迫翻牌咒語。`);
+                    } else {
+                        krakenForcedDraws = 2;
+                        log(`<span class="log-effect">🐙 海怪海嘯：</span> 強制封印停手按鈕！接下來 2 次動作必須強制翻牌。`);
+                    }
+                    updateUI();
+                    break;
+                case 'oracle':
+                    if (deck.length > 0) {
+                        let peekCount = (p.role && p.role.name.includes("解密客")) ? 3 : 1;
+                        let peeks = deck.slice(-peekCount).reverse().map(c => `[${SUITS[c.suit].label}${c.val}]`).join(', ');
+                        log(`<span class="log-effect">🔮 水晶球預言：</span> 窺看牌堆頂端得知為: ${peeks}`);
+                    }
+                    updateUI();
+                    break;
+                case 'cannon':
+                    // 大砲：自訂挑選一名有牌的對手炸毀
+                    let cannonTargets = players.filter(pl => pl.id !== p.id && Object.values(pl.bank).some(arr => arr.length > 0));
+                    if (cannonTargets.length > 0) {
+                        openModal("💥 大砲校準中！請選擇轟炸目標", "你可以選擇摧毀該對手銀行區最高分的一張牌：", cannonTargets.map(t => ({
+                            text: `轟炸【${t.name}】`,
+                            action: () => {
+                                let suits = Object.keys(t.bank).filter(s => t.bank[s].length > 0);
+                                let targetSuit = suits[0];
+                                let discardedVal = t.bank[targetSuit].shift();
+                                discardPile.push({ suit: targetSuit, val: discardedVal });
+                                log(`<span class="log-effect">💥 砲擊轟炸：</span> 精準炸毀了 ${t.name} 銀行區的 [${SUITS[targetSuit].name} ${discardedVal}]！`);
+                                closeModal(); updateUI(); checkDeckEmpty();
+                            }
+                        })));
+                    } else {
+                        log(`💥 大砲啞火：對手銀行都是空的。`);
+                        updateUI(); checkDeckEmpty();
+                    }
+                    break;
+                case 'sword':
+                    // 劍：自訂掠奪一名有牌對手的最大牌
+                    let swordTargets = players.filter(pl => pl.id !== p.id && Object.values(pl.bank).some(arr => arr.length > 0));
+                    if (swordTargets.length > 0) {
+                        openModal("⚔️ 刀光劍影！請選擇掠奪目標", "搶奪該對手的最高分卡，將其納入你當前的翻牌區：", swordTargets.map(t => ({
+                            text: `掠奪【${t.name}】`,
+                            action: () => {
+                                let suits = Object.keys(t.bank).filter(s => t.bank[s].length > 0);
+                                let targetSuit = suits[0];
+                                let stolenVal = t.bank[targetSuit].shift();
+                                log(`<span class="log-effect">⚔️ 刀刃突襲：</span> 從 ${t.name} 強索奪取了 [${SUITS[targetSuit].name} ${stolenVal}]！`);
+                                closeModal();
+                                
+                                // 放入路徑檢查是否引爆
+                                let isBust = playArea.some(c => c.suit === targetSuit);
+                                playArea.push({ suit: targetSuit, val: stolenVal });
+                                if (isBust) {
+                                    triggerBustEffect(targetSuit);
+                                } else {
+                                    handleCardEffect({ suit: targetSuit, val: stolenVal });
+                                }
+                            }
+                        })));
+                    } else {
+                        log(`⚔️ 劍擊揮空：沒有任何人的財寶可以搶。`);
+                        updateUI(); checkDeckEmpty();
+                    }
+                    break;
+                case 'hook':
+                    // 鐵鉤：自訂指派挑選自己銀行的一張重新投入
+                    let ownSuits = Object.keys(p.bank).filter(s => p.bank[s].length > 0);
+                    if (ownSuits.length > 0) {
+                        openModal("🪝 鐵鉤回收！請選擇要勾回的卡牌", "從你自己的銀行挖出一張重新投入翻牌區並再次觸發效果：", ownSuits.map(s => ({
+                            text: `勾回 [${SUITS[s].label} ${SUITS[s].name} (${p.bank[s][0]})]`,
+                            action: () => {
+                                let hVal = p.bank[s].shift();
+                                log(`<span class="log-effect">🪝 鐵鉤回收：</span> 從自己保險箱拖回了 [${SUITS[s].name} ${hVal}]`);
+                                closeModal();
+                                
+                                let isBust = playArea.some(c => c.suit === s);
+                                playArea.push({ suit: s, val: hVal });
+                                if (isBust) {
+                                    triggerBustEffect(s);
+                                } else {
+                                    handleCardEffect({ suit: s, val: hVal });
+                                }
+                            }
+                        })));
+                    } else {
+                        log(`🪝 鐵鉤探空：你自己的銀行還沒有資產可勾回。`);
+                        updateUI(); checkDeckEmpty();
+                    }
+                    break;
+                case 'map':
+                    // 地圖：自訂指派，挑選一張棄牌堆現存的牌
+                    if (discardPile.length > 0) {
+                        // 提取棄牌堆不重複的卡樣本供玩家自選
+                        let uniqOptions = [];
+                        let seen = new Set();
+                        for (let i = discardPile.length - 1; i >= 0; i--) {
+                            let c = discardPile[i];
+                            if (!seen.has(c.suit)) {
+                                seen.add(c.suit);
+                                uniqOptions.push({ card: c, index: i });
+                            }
+                            if(uniqOptions.length >= 4) break; // 最多顯示4個供挑選
+                        }
+
+                        openModal("📜 地圖羅盤！請挑選棄牌堆探險收穫", "選擇一張卡牌直接加入翻牌區中：", uniqOptions.map(opt => ({
+                            text: `挖掘 [${SUITS[opt.card.suit].label} ${SUITS[opt.card.suit].name} (${opt.card.val})]`,
+                            action: () => {
+                                let mapCard = discardPile.splice(opt.index, 1)[0];
+                                log(`<span class="log-effect">📜 尋寶出土：</span> 從舊廢墟挖出了 [${SUITS[mapCard.suit].name} ${mapCard.val}]`);
+                                closeModal();
+                                
+                                let isBust = playArea.some(c => c.suit === mapCard.suit);
+                                playArea.push(mapCard);
+                                if (isBust) {
+                                    triggerBustEffect(mapCard.suit);
+                                } else {
+                                    handleCardEffect(mapCard);
+                                }
+                            }
+                        })));
+                    } else {
+                        log(`📜 地圖迷航：海之棄牌堆尚無殘骸。`);
+                        updateUI(); checkDeckEmpty();
+                    }
+                    break;
+                default:
+                    updateUI();
+                    checkDeckEmpty();
+                    break;
+            }
+        }
+
+        function checkDeckEmpty() {
+            if (deck.length === 0) {
+                log("⚠️ 補給抽牌堆完全乾涸！");
+                playerBank();
+            }
+        }
+
+        // 停手收牌
+        function playerBank() {
+            if (playArea.length === 0) return;
+            
+            let p = players[activePlayerIdx];
+            log(`💰 【${p.name}】 宣佈金盆洗手，打道回府。`);
+            
+            let hasChest = playArea.some(c => c.suit === 'chest');
+            let hasKey = playArea.some(c => c.suit === 'key');
+
+            collectCards(playArea);
+
+            if (hasChest) {
+                let bonusCount = playArea.length;
+                if (hasKey) bonusCount *= 2;
+                if (p.role && p.role.name.includes("煉金術士")) bonusCount += 1;
+
+                log(`🧰 寶箱大開！外加額外獲得棄牌堆共 ${bonusCount} 張暗牌獎勵！`);
+                for(let i=0; i<bonusCount; i++) {
+                    if (discardPile.length > 0) {
+                        let bonusCard = discardPile.pop();
+                        if (!p.bank[bonusCard.suit]) p.bank[bonusCard.suit] = [];
+                        p.bank[bonusCard.suit].push(bonusCard.val);
+                        p.bank[bonusCard.suit].sort((a,b) => b-a);
+                    }
+                }
+            }
+
+            playArea = [];
+            nextTurn();
+        }
+
+        function collectCards(cardsArray) {
+            let p = players[activePlayerIdx];
+            cardsArray.forEach(card => {
+                if (!p.bank[card.suit]) p.bank[card.suit] = [];
+                p.bank[card.suit].push(card.val);
+                p.bank[card.suit].sort((a, b) => b - a);
+            });
+        }
+
+        function nextTurn() {
+            if (deck.length === 0) { endGame(); return; }
+            activePlayerIdx = (activePlayerIdx + 1) % players.length;
+            startTurn();
+        }
+
+        // 彈窗指派控制
+        function openModal(title, desc, options) {
+            document.getElementById('modal-title-text').innerText = title;
+            document.getElementById('modal-desc').innerText = desc;
+            let list = document.getElementById('modal-options-list');
+            list.innerHTML = '';
+            options.forEach(opt => {
+                let btn = document.createElement('button');
+                btn.className = 'opt-btn';
+                btn.innerText = opt.text;
+                btn.onclick = opt.action;
+                list.appendChild(btn);
+            });
+            document.getElementById('choice-modal').style.display = 'flex';
+        }
+        function closeModal() { document.getElementById('choice-modal').style.display = 'none'; }
+
+        // 終局結算
+        function endGame() {
+            log("🏁🏁 航線到頭！大局已定，核對戰利品 🏁🏁");
+            document.getElementById('action-buttons').innerHTML = "<h3>掠奪結束</h3>";
+            
+            let html = `<h2>🏆 最終財寶總結算 🏆</h2><table style='width:100%; color:#fff; text-align:center; font-size:18px;'><tr><th>海盜</th><th>不對稱特質</th><th>各花色最高珍藏</th><th>總分</th></tr>`;
+            let winner = "", maxScore = -1;
+
+            players.forEach(p => {
+                let total = 0, details = [];
+                Object.keys(SUITS).forEach(suit => {
+                    if (p.bank[suit] && p.bank[suit].length > 0) {
+                        let score = p.bank[suit][0];
+                        total += score;
+                        details.push(`${SUITS[suit].label}${score}`);
+                    }
+                });
+
+                if (p.role && p.role.name.includes("金鱗美人魚") && p.bank['mermaid'] && p.bank['mermaid'].length > 0) {
+                    total += 5; details.push(`🧜‍♀️加成+5`);
+                }
+
+                if (total > maxScore) { maxScore = total; winner = p.name; }
+
+                html += `<tr>
+                    <td><b>${p.name}</b></td>
+                    <td>${p.role ? p.role.name : '一般水手'}</td>
+                    <td>${details.join(', ') || '一貧如洗'}</td>
+                    <td style='color:var(--accent); font-size:24px;'><b>${total} 分</b></td>
+                </tr>`;
+            });
+
+            html += `</table><br><center><h3 style='color:#ffd700; font-size:28px;'>🎉 恭喜 【${winner}】 拔得頭籌，榮登群島總督之位！ 🎉</h3><button onclick='window.location.reload()' style='font-size:20px;'>重新起航</button></center>`;
+            document.getElementById('table-zone').innerHTML = html;
+            document.getElementById('table-zone').style.gridTemplateColumns = "1fr";
+        }
+
+        // 更新 UI (含卡牌立體堆疊重疊效果)
+        function updateUI() {
+            document.getElementById('deck-count').innerText = deck.length;
+            document.getElementById('discard-count').innerText = discardPile.length;
+
+            if (players.length > 0) {
+                let p = players[activePlayerIdx];
+                document.getElementById('current-turn-display').innerHTML = `掌舵海盜：<span style="color:var(--accent)">${p.name}</span> ${p.role ? `[${p.role.name}]` : ''}`;
+                document.getElementById('btn-bank').disabled = (krakenForcedDraws > 0);
+            }
+
+            // 更新中央路徑
+            const playAreaEl = document.getElementById('play-area');
+            if (playArea.length === 0) {
+                playAreaEl.innerHTML = `<div style="color:#8a735d; font-style:italic; font-size:18px;">等候翻開第一步命運...</div>`;
+            } else {
+                playAreaEl.innerHTML = '';
+                playArea.forEach(card => {
+                    let div = document.createElement('div');
+                    div.className = `card suit-${card.suit}`;
+                    div.innerHTML = `
+                        <div class="card-suit">${SUITS[card.suit].label}</div>
+                        <div class="card-name">${SUITS[card.suit].name}</div>
+                        <div class="card-val">${card.val}</div>
+                    `;
+                    playAreaEl.appendChild(div);
+                });
+            }
+
+            // 更新玩家個人銀行（實體卡牌向上重疊視覺）
+            const playersZoneEl = document.getElementById('players-zone');
+            playersZoneEl.innerHTML = '';
+            
+            players.forEach(p => {
+                let isCurrent = (p.id === activePlayerIdx);
+                let board = document.createElement('div');
+                board.className = `player-board ${isCurrent ? 'active' : ''}`;
+                
+                let currentScore = 0;
+                Object.keys(SUITS).forEach(s => {
+                    if(p.bank[s] && p.bank[s].length > 0) currentScore += p.bank[s][0];
+                });
+                if (p.role && p.role.name.includes("金鱗美人魚") && p.bank['mermaid'] && p.bank['mermaid'].length > 0) {
+                    currentScore += 5;
+                }
+
+                let bankGridHtml = '';
+                Object.keys(SUITS).forEach(suit => {
+                    if (p.bank[suit] && p.bank[suit].length > 0) {
+                        // 重疊卡牌動態生成：最下面一張開始往上疊，最大面朝上
+                        let cardsInSuitHtml = '';
+                        // 倒序迴圈讓數值小的先渲染、數值最大的壓在最上面
+                        for(let k = p.bank[suit].length - 1; k >= 0; k--) {
+                            let val = p.bank[suit][k];
+                            // 利用 absolute 結合 top 偏移達成覆蓋效果
+                            let offsetTop = (p.bank[suit].length - 1 - k) * 15; 
+                            cardsInSuitHtml += `
+                                <div class="bank-card-mini card suit-${suit}" style="top: ${offsetTop}px; z-index: ${p.bank[suit].length - k};">
+                                    <span>${SUITS[suit].label}</span>
+                                    <span style="font-size:16px; align-self:center;">${val}</span>
+                                </div>
+                            `;
+                        }
+
+                        bankGridHtml += `
+                            <div class="bank-column">
+                                ${cardsInSuitHtml}
+                                <div class="bank-column-title">${SUITS[suit].label}(${p.bank[suit][0]})</div>
+                            </div>
+                        `;
+                    }
+                });
+
+                board.innerHTML = `
+                    <div class="player-header">
+                        <span class="player-name">${p.name} ${isCurrent ? '⚓' : ''}</span>
+                        <span class="player-score">${currentScore} 分</span>
+                    </div>
+                    ${p.role ? `<div class="player-role">👤 天賦: ${p.role.name}</div>` : ''}
+                    <div class="bank-grid">
+                        ${bankGridHtml || '<div style="color:#77614e; font-style:italic; font-size:15px; padding-top:20px;">當前無資產...</div>'}
+                    </div>
+                `;
+                playersZoneEl.appendChild(board);
+            });
+        }
+
+        function log(msg) {
+            const logPanel = document.getElementById('log-panel');
+            let div = document.createElement('div');
+            div.className = "log-entry";
+            div.innerHTML = `[${new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit', second:'2-digit'})}] ${msg}`;
+            logPanel.appendChild(div);
+            logPanel.scrollTop = logPanel.scrollHeight;
+        }
+    </script>
+</body>
+</html>
