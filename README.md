@@ -16,3 +16,4 @@
 * 🃏 [拿卡片遊戲 (takecards)](takecards.html)
 * 🏙️ [小鎮遊戲 (towngame)](towngame.html)
 * 🌍 [世界控制 (worldcontrol)](worldcontrol.html)
+* 🚀 [太空遊戲 (spacegame)](formose.html)
