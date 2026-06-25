@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>倫敦暗巷：偵探對決 V12 (黑傑克秘密抽牌完美規則版)</title>
+    <title>倫敦暗巷：偵探對決 V12.2 (視覺美化版)</title>
     <style>
         :root {
             --bg-color: #0d0d11;
@@ -34,7 +34,15 @@
         .info-card h3 { font-size: 12px; color: #888; margin-bottom: 4px; text-transform: uppercase; }
         .info-card p { font-size: 15px; font-weight: bold; }
 
-        /* 回合軌道 (🔍 & 🗡️) */
+        /* 【新增】傑克資訊欄身分並排排版 */
+        .identity-display-wrapper {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-top: 4px;
+        }
+
+        /* 回合軌道 */
         .round-bar-container { display: flex; flex-direction: column; gap: 8px; background: #0b0b0e; padding: 10px; border-radius: 6px; border: 1px solid #222; }
         .round-bar { display: flex; justify-content: space-between; gap: 4px; }
         .round-node { 
@@ -130,13 +138,34 @@
             cursor: pointer;
         }
         .tile.drag-over { border-color: #f1c40f !important; box-shadow: 0 0 20px #f1c40f; background: #3a3028; }
-        .tile.rotatable-active { border-color: #2ecc71 !important; box-shadow: 0 0 15px #2ecc71; }
+        .tile.rotatable-active { border-color: #2ecc71 !important; box-shadow: 0 0 15px #2ecc71; z-index: 99; }
         .tile.ai-active-tile { border-color: #e74c3c !important; box-shadow: 0 0 25px #e74c3c; z-index: 90; }
         
         .road-wrapper { width: 100%; height: 100%; position: absolute; transition: transform 0.3s ease-out; background: var(--wall-color); border-radius: 6px; overflow: hidden; }
         .road { position: absolute; background: var(--road-color); box-shadow: inset 0 0 5px rgba(0,0,0,0.4); }
         .road-h { top: 41px; left: 0; width: 125px; height: 43px; }
         .road-v { top: 41px; left: 41px; width: 43px; height: 84px; }
+
+        /* 右上角旋轉鎖定小 X 徽章 */
+        .tile-lock-badge {
+            position: absolute;
+            top: 4px;
+            right: 4px;
+            width: 20px;
+            height: 20px;
+            background: #e74c3c;
+            color: #fff;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 11px;
+            font-weight: bold;
+            border: 1px solid #fff;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.5);
+            z-index: 95;
+            pointer-events: none;
+        }
 
         .tile-confirm-check {
             position: absolute;
@@ -154,7 +183,7 @@
             font-weight: bold;
             border: 2px solid #fff;
             box-shadow: 0 2px 8px rgba(0,0,0,0.6);
-            z-index: 99;
+            z-index: 105;
             cursor: pointer;
         }
 
@@ -185,7 +214,7 @@
             align-items: center; 
             justify-content: center; 
             box-shadow: 0 4px 8px rgba(0,0,0,0.6); 
-            font-size: 42px; 
+            font-size: 38px; 
             overflow: hidden;
         }
         .avatar-name {
@@ -271,7 +300,7 @@
 <body>
 
     <header>
-        <h1>阿民挑戰：福爾摩斯偵查遊戲 </h1>
+        <h1>阿民挑戰：福爾摩斯偵查遊戲</h1>
     </header>
 
     <div id="setup-screen">
@@ -291,7 +320,6 @@
     </div>
 
     <div id="game-screen">
-        <!-- 左欄 -->
         <div class="side-panel">
             <div class="info-card">
                 <h3>當前戰況階段</h3>
@@ -313,14 +341,15 @@
             </div>
             <div class="info-card" id="jack-secret-box">
                 <h3>傑克身分檔案</h3>
-                <p id="ui-jack-identity" style="color:#e74c3c">加密中</p>
+                <div id="ui-jack-identity-box">
+                    <p id="ui-jack-identity" style="color:#e74c3c">加密中</p>
+                </div>
                 <button class="privacy-btn" id="btn-toggle-privacy" onclick="toggleJackPrivacy()">👁️ 查看/隱藏身分</button>
                 <div style="margin-top:8px; font-size:11px;">當前累積沙漏: <span id="ui-jack-clocks" style="color:#fff; font-weight:bold;">0</span> / 6</div>
             </div>
             <button class="btn" id="btn-witness" onclick="runVisualWitnessFlow()" style="display:none; background:#c0392b; color:#fff;">👁️ 執行目擊判定</button>
         </div>
 
-        <!-- 中欄：九宮格盤面 -->
         <div class="board-container" id="main-board-area">
             <div id="laser-line" class="laser-beam"></div>
 
@@ -344,30 +373,30 @@
             <div class="grid-3x3" id="board-grid"></div>
         </div>
 
-        <!-- 右欄 -->
         <div class="side-panel">
             <div class="coin-dice-area" style="background:#111; padding:10px; border-radius:8px;">
-                <h3 style="color:var(--gold); font-size:13px; text-align:center; margin-bottom:5px;">🎲 行動驅動板塊 (全功能支援)</h3>
+                <h3 style="color:var(--gold); font-size:13px; text-align:center; margin-bottom:5px;">🎲 行動驅動板塊</h3>
                 <div class="coins-container" id="coins-box"></div>
                 
                 <div id="joker-selector-panel">
-                    <div style="font-size:12px; color:var(--gold); font-weight:bold;">選擇一位角色在前進 1 格或留守：</div>
+                    <div style="font-size:12px; color:var(--gold); font-weight:bold;">選擇一位角色在前進 1 格：</div>
                     <div class="joker-btn-group">
                         <button class="joker-mini-btn" onclick="triggerJokerMove('H')">🕵️‍♂️ 福爾</button>
                         <button class="joker-mini-btn" onclick="triggerJokerMove('W')">👨‍⚕️ 華生</button>
                         <button class="joker-mini-btn" onclick="triggerJokerMove('T')">🐕 托比</button>
-                        <button class="joker-mini-btn" style="background:#444;" onclick="triggerJokerMove('0')">🛑 原地</button>
+                        <button class="joker-mini-btn" id="joker-stay-btn" style="background:#444;" onclick="triggerJokerMove('0')">🛑 原地</button>
                     </div>
                 </div>
             </div>
             
             <div class="rule-memo">
-                <h4>📋 行動圖標備忘錄</h4>
+                <h4>📋 行動圖標與硬核規則</h4>
                 <ul style="margin-top:3px;">
+                    <li><strong style="color:#ff3838;">小 ✕ 鎖定</strong>：每回合被旋轉過的街區會在右上角顯示紅色小x，當前回合禁止再次對其旋轉！</li>
+                    <li><strong style="color:#54a0ff;">🎩 藍紳十字路</strong>：藍紳被翻面後，背面的街區會進化為「十字路口」全線通車！</li>
                     <li><strong style="color:#e67e22;">🕵️‍♂️ 偵探位移</strong>：選前進 1~2 格。</li>
                     <li><strong style="color:#f1c40f;">🔍 放大鏡</strong>：排除嫌疑（傑克抽牌則改為秘密扣留沙漏）。</li>
-                    <li><strong style="color:#e0e0e0;">⇄ 位置對調</strong>：**手勢拖曳**！街區物理平滑對調！</li>
-                    <li><strong style="color:#45aaf2;">⟳ 旋轉街道</strong>：點擊旋轉街道方位，完成後點✓。</li>
+                    <li><strong style="color:#e0e0e0;">⇄ 位置對調</strong>：**手勢拖曳板塊**進行物理交換！</li>
                 </ul>
             </div>
             <div id="log-box"></div>
@@ -383,7 +412,6 @@
     </div>
 
     <script>
-        // 修正點3：核對原版卡牌圖(image_1a78dd.jpg)，精確校正9個嫌疑犯的沙漏值
         const SUSPECT_DATA = [
             { id: 0, name: "白皮", fullname: "白皮 (Jeremy Bert)", color: "#ffffff", text: "#000000", avatar: "🧔", clocks: 1 },
             { id: 1, name: "黃帽", fullname: "黃帽 (John Smith)", color: "#f1c40f", text: "#000", avatar: "👷", clocks: 1 },
@@ -423,6 +451,7 @@
             coins: [], currentTurnIdx: 0, turnSequence: [], activeCoinIdx: null,
             isRotatingNow: false, rotTargetIdx: null, currentMoveTargetChar: null,
             aiIsThinking: false, isJackIdentityVisible: false,
+            rotatedTilesThisRound: [], 
             modalCallback: null
         };
 
@@ -444,19 +473,28 @@
             }
         }
 
+        /* 【修正】：調整左側解密身分的呈現邏輯，隱藏英文並並排顯示中文名稱 + 大頭貼 */
         function toggleJackPrivacy() {
             if (gameState.mode === 'pve-det') {
                 log("無法查看電腦傑克的身分！請維持推理精神。", "sys");
                 return;
             }
             gameState.isJackIdentityVisible = !gameState.isJackIdentityVisible;
-            const textEl = document.getElementById("ui-jack-identity");
+            const container = document.getElementById("ui-jack-identity-box");
+            
             if (gameState.isJackIdentityVisible) {
-                textEl.innerText = SUSPECT_DATA[gameState.jackId].fullname;
-                textEl.style.color = "#ff7675";
+                let sObj = SUSPECT_DATA[gameState.jackId];
+                // 採用 Flex 並排排版：純中文名字 + 小圓底色大頭貼
+                container.innerHTML = `
+                    <div class="identity-display-wrapper">
+                        <p style="font-size: 15px; font-weight: bold; color: #ff7675;">${sObj.name}</p>
+                        <div class="avatar" style="background-color: ${sObj.color}; color:${sObj.text}; width:28px; height:28px; font-size:18px; border:1px solid #fff; box-shadow: 0 2px 4px rgba(0,0,0,0.4);">
+                            ${sObj.avatar}
+                        </div>
+                    </div>
+                `;
             } else {
-                textEl.innerText = "🔒 身分安全鎖定中";
-                textEl.style.color = "#74b9ff";
+                container.innerHTML = `<p id="ui-jack-identity" style="font-size: 15px; font-weight: bold; color: #74b9ff;">🔒 身分安全鎖定中</p>`;
             }
         }
 
@@ -518,24 +556,32 @@
             gameState.jackId = Math.floor(Math.random() * 9);
             
             const privacyBtn = document.getElementById("btn-toggle-privacy");
+            const container = document.getElementById("ui-jack-identity-box");
             if (gameState.mode === 'pve-det') {
                 privacyBtn.style.display = "none";
-                document.getElementById("ui-jack-identity").innerText = "🕵️ 挑戰電腦傑克中";
+                container.innerHTML = `<p style="font-size: 15px; font-weight: bold; color:#74b9ff;">🕵️ 挑戰電腦傑克中</p>`;
             } else {
                 privacyBtn.style.display = "block";
                 gameState.isJackIdentityVisible = false;
-                document.getElementById("ui-jack-identity").innerText = "🔒 身分安全鎖定中";
-                document.getElementById("ui-jack-identity").style.color = "#74b9ff";
+                container.innerHTML = `<p id="ui-jack-identity" style="font-size: 15px; font-weight: bold; color: #74b9ff;">🔒 身分安全鎖定中</p>`;
             }
 
             if(gameState.mode === 'pvp') {
                 showAlert("🔒 傑克暗中抽取檔案", "【防作弊提示】請偵探玩家先閉上眼！請傑克玩家點擊左方『查看/隱藏身分』記下身分後，再請偵探開眼對決！");
             }
 
-            let pool = [0,1,2,3,4,5,6,7,8].sort(() => Math.random() - 0.5);
+            gameState.detectives = { H: 11, T: 3, W: 7 };
+
+            const FIXED_SUSPECT_LAYOUT = [0, 7, 2, 4, 1, 5, 3, 8, 6]; 
+            const FIXED_ROTATION_LAYOUT = [3, 0, 1, 0, 0, 0, 2, 2, 0];
+
             gameState.board = [];
-            for(let i=0; i<9; i++) {
-                gameState.board.push({ suspectId: pool[i], rotation: Math.floor(Math.random() * 4), flipped: false });
+            for(let i = 0; i < 9; i++) {
+                gameState.board.push({ 
+                    suspectId: FIXED_SUSPECT_LAYOUT[i], 
+                    rotation: FIXED_ROTATION_LAYOUT[i], 
+                    flipped: false 
+                });
             }
 
             gameState.coins = COIN_CONFIGS.map(cfg => ({ config: cfg, isFront: true, used: false }));
@@ -573,6 +619,8 @@
             gameState.rotTargetIdx = null;
             gameState.currentMoveTargetChar = null;
             gameState.aiIsThinking = false;
+            
+            gameState.rotatedTilesThisRound = []; 
             document.getElementById("joker-selector-panel").style.display = "none";
 
             document.querySelectorAll(".round-node").forEach(n => n.classList.remove("active"));
@@ -639,9 +687,16 @@
                 drawAlibi();
                 consumeCoin();
             } else if(action === 'JOKER') {
+                let actor = gameState.turnSequence[gameState.currentTurnIdx];
+                let stayBtn = document.getElementById("joker-stay-btn");
+                if (actor === 'DET') {
+                    stayBtn.style.display = "none"; 
+                } else {
+                    stayBtn.style.display = "block"; 
+                }
                 document.getElementById("joker-selector-panel").style.display = "block";
             } else if(action === 'ROTATE') {
-                log("請直接點擊九宮格街區（包含已翻面）進行旋轉，完成後點擊右上角 ✓", "sys");
+                log("請點擊九宮格中「右上角無小x」的街區進行旋轉，完成後點擊右上角 ✓", "sys");
             } else if(action === 'SWAP') {
                 log("對調就緒！請『按住任意板塊並拖曳』到目標板塊上釋放，物理平滑交換。", "sys");
             }
@@ -685,11 +740,8 @@
             }
         }
 
-        // 核心規則修正大手術：抽不在場證明牌的絕對公平機制
         function drawAlibi() {
             let actor = gameState.turnSequence[gameState.currentTurnIdx];
-            
-            // 找出所有還沒被抽過的不在場證明牌（扣除傑克自己的身分卡除外，因為這張是不在場證明牌庫以外的設定）
             let remains = [0,1,2,3,4,5,6,7,8].filter(id => id !== gameState.jackId && !gameState.innocentList.includes(id));
             if(remains.length === 0) {
                 log("不在場證明牌已被抽光！", "sys");
@@ -701,7 +753,6 @@
             let sObj = SUSPECT_DATA[drawId];
 
             if(actor === 'DET') {
-                // 偵探抽到：公開洗清嫌疑，並在地圖上隱藏該角色頭像
                 let tIdx = gameState.board.findIndex(b => b.suspectId === drawId);
                 if(tIdx !== -1) {
                     gameState.board[tIdx].flipped = true;
@@ -710,21 +761,16 @@
                 renderBoard();
                 showAlert("🔍 不在場證明（偵探抽卡）", `成功排除嫌疑：${sObj.name}。該角色頭像已從中央地圖隱藏。`, sObj);
             } else {
-                // 傑克抽到：秘密扣留！絕對不更改地圖翻面狀態！
                 gameState.jackClocks += sObj.clocks;
-                
                 if (gameState.mode === 'pvp') {
-                    // 雙人面對面：使用安全彈窗遮罩防作弊
                     log(`傑克秘密扣留了一張證言卡，獲得沙漏 ${sObj.clocks} 個。`, "jack");
                     renderBoard();
                     showAlert("🤫 隱匿證言（傑克秘密抽卡）", `【防作弊鎖】請偵探玩家自覺閉眼！<br><br>傑克玩家請看：你秘密扣留了【${sObj.name}】的不在場證明！這張卡不會從地圖上隱藏。你成功獲得沙漏 +${sObj.clocks} 個！`, sObj);
                 } else if (gameState.mode === 'pve-jack') {
-                    // 玩家是傑克：直接大方告訴玩家抽到誰
                     log(`玩家傑克秘密扣留證言卡：【${sObj.name}】，獲得沙漏 ${sObj.clocks} 個`, "jack");
                     renderBoard();
                     showAlert("🤫 隱匿證言（你秘密抽卡）", `你秘密扣留了【${sObj.name}】。偵探AI一無所知！你獲得了卡面上的沙漏 +${sObj.clocks} 個！`, sObj);
                 } else {
-                    // 玩家是偵探（電腦是傑克）：完全對玩家保密
                     log(`[JACK] 電腦AI(傑克) 秘密扣留了一張證言卡，並獲得了對應的沙漏！`, "jack");
                     renderBoard();
                     showAlert("🤫 電腦AI(傑克) 執行了抽卡", `電腦傑克從牌庫中秘密抽走了一張卡牌並扣留。他獲得了該卡牌上的沙漏分數。你無法得知是哪位角色被扣留。`, null);
@@ -789,6 +835,12 @@
 
         function onTileClick(idx) {
             if(gameState.aiIsThinking || gameState.activeCoinIdx === null) return;
+            
+            if(gameState.rotatedTilesThisRound.includes(idx)) {
+                log(`❌ 此街區在這一回合中已經被旋轉過，處於鎖定狀態，無法再次旋轉！`, "sys");
+                return;
+            }
+
             let coin = gameState.coins[gameState.activeCoinIdx];
             let action = coin.isFront ? coin.config.front.type : coin.config.back.type;
 
@@ -812,8 +864,12 @@
                         e.stopPropagation();
                         tileEl.classList.remove("rotatable-active");
                         if(checkBtn) checkBtn.remove();
+                        
+                        gameState.rotatedTilesThisRound.push(idx);
                         gameState.isRotatingNow = false;
                         gameState.rotTargetIdx = null;
+                        
+                        renderBoard(); 
                         consumeCoin();
                     };
                     tileEl.appendChild(checkBtn);
@@ -874,6 +930,8 @@
         }
 
         function executeAIVisualStep2(action) {
+            let actor = gameState.turnSequence[gameState.currentTurnIdx];
+
             if(['SHERLOCK','WATSON','TOBY'].includes(action)) {
                 let charCode = action === 'SHERLOCK' ? 'H' : action === 'WATSON' ? 'W' : 'T';
                 let randomSteps = Math.random() > 0.5 ? 1 : 2;
@@ -892,7 +950,7 @@
                 consumeCoin();
 
             } else if(action === 'JOKER') {
-                if(Math.random() > 0.5) {
+                if(actor === 'DET') {
                     let picked = ['H', 'W', 'T'][Math.floor(Math.random() * 3)];
                     let targetPos = (gameState.detectives[picked] + 1) % 12;
                     document.getElementById(`track-${targetPos}`).classList.add("highlight-move");
@@ -903,11 +961,35 @@
                         consumeCoin();
                     }, 1000);
                 } else {
-                    consumeCoin();
+                    if(Math.random() > 0.5) {
+                        let picked = ['H', 'W', 'T'][Math.floor(Math.random() * 3)];
+                        let targetPos = (gameState.detectives[picked] + 1) % 12;
+                        document.getElementById(`track-${targetPos}`).classList.add("highlight-move");
+                        setTimeout(() => {
+                            gameState.detectives[picked] = targetPos;
+                            clearAllHighlights();
+                            renderBoard();
+                            consumeCoin();
+                    }, 1000);
+                    } else {
+                        consumeCoin();
+                    }
                 }
 
             } else if(action === 'ROTATE') {
-                let randTileIdx = Math.floor(Math.random() * 9);
+                let availableTiles = [];
+                for(let i=0; i<9; i++) {
+                    if(!gameState.rotatedTilesThisRound.includes(i)) {
+                        availableTiles.push(i);
+                    }
+                }
+
+                if(availableTiles.length === 0) {
+                    consumeCoin();
+                    return;
+                }
+
+                let randTileIdx = availableTiles[Math.floor(Math.random() * availableTiles.length)];
                 let randRotations = Math.floor(Math.random() * 3) + 1;
                 let tileEl = document.getElementById("board-grid").children[randTileIdx];
                 if(tileEl) tileEl.classList.add("ai-active-tile");
@@ -915,6 +997,9 @@
                 setTimeout(() => {
                     gameState.board[randTileIdx].rotation = (gameState.board[randTileIdx].rotation + randRotations) % 4;
                     if(tileEl) tileEl.classList.remove("ai-active-tile");
+                    
+                    gameState.rotatedTilesThisRound.push(randTileIdx);
+                    
                     renderBoard();
                     consumeCoin();
                 }, 1200);
@@ -957,7 +1042,7 @@
                 8:  { tiles: [6, 3, 0], entry: 'down',  exit: 'up',    type: 'V', x: "142px", starts: ["354px", "217px", "80px"],  fullLen: "420px", reverse: true },
                 
                 9:  { tiles: [6, 7, 8], entry: 'left',  exit: 'right', type: 'H', y: "416px", starts: ["80px", "217px", "354px"], fullLen: "420px" },
-                10: { tiles: [3, 4, 5], entry: 'left',  exit: 'right', type: 'H', y: "279px", starts: ["80px", "217px", "354px"], fullLen: "420px" },
+                10: { tiles: [3, 4, 5], entry: 'left',  exit: 'right', type: 'H', y: "279px", starts: ["354px", "217px", "80px"],  fullLen: "420px" },
                 11: { tiles: [0, 1, 2], entry: 'left',  exit: 'right', type: 'H', y: "142px", starts: ["80px", "217px", "354px"], fullLen: "420px" }
             };
 
@@ -982,7 +1067,10 @@
                 for (let i = 0; i < 3; i++) {
                     let tileIdx = path.tiles[i];
                     let tile = gameState.board[tileIdx];
-                    let roads = getRoads(tile.rotation);
+                    
+                    let roads = (tile.suspectId === 3 && tile.flipped)
+                                ? { up: true, right: true, down: true, left: true }
+                                : getRoads(tile.rotation);
 
                     if (!roads[path.entry]) break;
 
@@ -1140,11 +1228,27 @@
                 let rWrapper = document.createElement("div");
                 rWrapper.className = "road-wrapper";
                 rWrapper.style.transform = `rotate(${tile.rotation * 90}deg)`;
-                rWrapper.innerHTML = `
-                    <div class="road road-h"></div>
-                    <div class="road road-v"></div>
-                `;
+                
+                let isCrossroad = (tile.suspectId === 3 && tile.flipped);
+                if (isCrossroad) {
+                    rWrapper.innerHTML = `
+                        <div class="road road-h"></div>
+                        <div class="road" style="top:0; left:41px; width:43px; height:125px; background:var(--road-color); box-shadow:inset 0 0 5px rgba(0,0,0,0.4);"></div>
+                    `;
+                } else {
+                    rWrapper.innerHTML = `
+                        <div class="road road-h"></div>
+                        <div class="road road-v"></div>
+                    `;
+                }
                 div.appendChild(rWrapper);
+
+                if(gameState.rotatedTilesThisRound.includes(idx)) {
+                    let lockBadge = document.createElement("div");
+                    lockBadge.className = "tile-lock-badge";
+                    lockBadge.innerText = "✕";
+                    div.appendChild(lockBadge);
+                }
 
                 let avContainer = document.createElement("div");
                 avContainer.className = "avatar-container";
